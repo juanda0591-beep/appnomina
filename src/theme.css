@@ -1,0 +1,269 @@
+/* Application palette. Light values remain in the component styles as fallbacks. */
+:root { --surface-raised: #fff; --surface-soft: #f1f5f9; --primary-text: #2563eb; }
+
+.workspace-preferences { display: flex; align-items: center; gap: 14px; }
+.theme-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 0; color: var(--text); }
+.theme-selector select { width: auto; min-height: 36px; max-width: 220px; font-size: 13px; background: var(--card); color: var(--text); border-color: var(--border); }
+.theme-selector.compact { flex-wrap: nowrap; gap: 6px; }
+.theme-selector.compact select { max-width: 178px; font-size: 12px; padding: 6px 8px; }
+.theme-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.login-theme { position: absolute; top: 16px; right: 16px; z-index: 2; color: #fff; }
+.login-theme .theme-selector, .topbar .theme-selector { color: #cbd5e1; }
+.topbar .theme-selector { margin-left: auto; }
+
+:root[data-theme="dark"] .swal2-popup { background: var(--card); color: var(--text); }
+:root[data-theme="dark"] .swal2-title, :root[data-theme="dark"] .swal2-html-container { color: var(--text); }
+:root[data-theme="dark"] .swal2-input, :root[data-theme="dark"] .swal2-textarea { background: var(--surface-raised); color: var(--text); border-color: var(--border); }
+:root[data-theme="dark"] .swal2-validation-message { background: #3b222e; color: #fda4af; }
+:root[data-theme="dark"] .swal2-container { background-color: rgba(0, 0, 0, .64); }
+:root[data-theme="dark"] .overlay { background: rgba(0, 0, 0, .64); }
+:root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: #91a3bc; }
+:root[data-theme="dark"] input[type="checkbox"], :root[data-theme="dark"] input[type="radio"] { accent-color: #60a5fa; }
+:root[data-theme="dark"] .table tbody tr.fila-alerta { background: #3b222e !important; }
+:root[data-theme="dark"] .recharts-cartesian-axis-tick-value { fill: var(--muted); }
+:root[data-theme="dark"] .recharts-cartesian-grid line { stroke: var(--border); }
+/* Paper-like output surfaces and uploaded art keep their original colors. */
+:root[data-theme="dark"] .firma-canvas { background: #fff; }
+
+@media (max-width: 720px) {
+  .workspace-preferences .theme-selector { display: none; }
+  .theme-selector.compact select { max-width: 144px; }
+  .topbar { gap: 6px; }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1220;
+  --card: #172235;
+  --surface-raised: #1e2c40;
+  --surface-soft: #1e2c40;
+  --text: #e5edf7;
+  --muted: #a6b7cc;
+  --border: #35465e;
+  --danger: #fda4af;
+  --primary-text: #93c5fd;
+  --theme-bg-86efac: #15372e;
+  --theme-bg-c7d2fe: #1a304f;
+  --theme-bg-cbd5e1: #1e2c40;
+  --theme-bg-dbeafe: #1a304f;
+  --theme-bg-dcfce7: #15372e;
+  --theme-bg-e2e8f0: #1e2c40;
+  --theme-bg-e6f1e6: #15372e;
+  --theme-bg-e9efec: #1e2c40;
+  --theme-bg-eaf0f7: #1a304f;
+  --theme-bg-eaf0f8: #1a304f;
+  --theme-bg-ecfdf5: #15372e;
+  --theme-bg-edf8f3: #15372e;
+  --theme-bg-eee: #1e2c40;
+  --theme-bg-eeeee5: #1e2c40;
+  --theme-bg-eef3fa: #1a304f;
+  --theme-bg-eff4fa: #1a304f;
+  --theme-bg-eff4ff: #1a304f;
+  --theme-bg-eff6ff: #1a304f;
+  --theme-bg-f0efe8: #1e2c40;
+  --theme-bg-f0f5fc: #1a304f;
+  --theme-bg-f0fdf4: #15372e;
+  --theme-bg-f1f4ec: #302941;
+  --theme-bg-f1f4f8: #1a304f;
+  --theme-bg-f1f5f9: #1e2c40;
+  --theme-bg-f2eddf: #382e1d;
+  --theme-bg-f3faf5: #15372e;
+  --theme-bg-f4f5ed: #302941;
+  --theme-bg-f5f8fe: #1a304f;
+  --theme-bg-f7faff: #1a304f;
+  --theme-bg-f8fafc: #1e2c40;
+  --theme-bg-f8faff: #1a304f;
+  --theme-bg-fafbfc: #1e2c40;
+  --theme-bg-fce9e9: #3b222e;
+  --theme-bg-fecaca: #3b222e;
+  --theme-bg-fee2e2: #3b222e;
+  --theme-bg-fef2f2: #3b222e;
+  --theme-bg-fef3c7: #382e1d;
+  --theme-bg-fff: #172235;
+  --theme-bg-fff1f0: #3b222e;
+  --theme-bg-fff7e7: #382e1d;
+  --theme-bg-fffcf5: #382e1d;
+  --theme-fg-059669: #75ddb0;
+  --theme-fg-0f172a: #e5edf7;
+  --theme-fg-15803d: #75ddb0;
+  --theme-fg-166534: #75ddb0;
+  --theme-fg-16a34a: #75ddb0;
+  --theme-fg-1d4ed8: #93c5fd;
+  --theme-fg-1e293b: #e5edf7;
+  --theme-fg-1e40af: #93c5fd;
+  --theme-fg-205546: #75ddb0;
+  --theme-fg-24714f: #75ddb0;
+  --theme-fg-25634a: #75ddb0;
+  --theme-fg-2563eb: #93c5fd;
+  --theme-fg-334155: #e5edf7;
+  --theme-fg-475569: #a6b7cc;
+  --theme-fg-526176: #a6b7cc;
+  --theme-fg-64748b: #a6b7cc;
+  --theme-fg-69768a: #a6b7cc;
+  --theme-fg-6b778a: #a6b7cc;
+  --theme-fg-78869b: #a6b7cc;
+  --theme-fg-7a879a: #a6b7cc;
+  --theme-fg-806c32: #fcd68a;
+  --theme-fg-875400: #fcd68a;
+  --theme-fg-87927f: #a6b7cc;
+  --theme-fg-91a4c0: #a6b7cc;
+  --theme-fg-946000: #fcd68a;
+  --theme-fg-94a3b8: #a6b7cc;
+  --theme-fg-991b1b: #fda4af;
+  --theme-fg-9dafca: #93c5fd;
+  --theme-fg-9f3d3d: #fda4af;
+  --theme-fg-b45309: #fcd68a;
+  --theme-fg-b7413b: #fda4af;
+  --theme-line-6695ec: #35465e;
+  --theme-line-86efac: #35465e;
+  --theme-line-93b5eb: #35465e;
+  --theme-line-93b5ee: #35465e;
+  --theme-line-94a3b8: #35465e;
+  --theme-line-a7f3d0: #35465e;
+  --theme-line-aebacb: #35465e;
+  --theme-line-b9cdf0: #35465e;
+  --theme-line-bbf7d0: #35465e;
+  --theme-line-c6e5d2: #35465e;
+  --theme-line-cbd5e1: #35465e;
+  --theme-line-d1d5db: #35465e;
+  --theme-line-d5dde8: #35465e;
+  --theme-line-d78a85: #35465e;
+  --theme-line-dbe4ef: #35465e;
+  --theme-line-dbe6f5: #35465e;
+  --theme-line-dde4ed: #35465e;
+  --theme-line-dfe5d8: #35465e;
+  --theme-line-dfe6ef: #35465e;
+  --theme-line-e2e8f0: #35465e;
+  --theme-line-e4c681: #35465e;
+  --theme-line-e5eaf1: #35465e;
+  --theme-line-e9edf3: #35465e;
+  --theme-line-eef1f5: #35465e;
+  --theme-line-f1dfb6: #35465e;
+  --theme-line-fecaca: #35465e;
+  --theme-line-fff: #35465e;
+}
+
+/* Tools around drawings follow the app theme; rendered plans and photos retain their own palette. */
+:root[data-theme="dark"] .cortes-app { color: var(--text); }
+:root[data-theme="dark"] :is(.corte-subtitle, .cortes-app label, .corte-inspector dt, .corte-metrics span, .corte-tabs button, .corte-tool, .corte-piece-code) { color: var(--muted); }
+:root[data-theme="dark"] :is(.corte-button, .corte-toolbar, .corte-status, .ia-medidas-respuesta, .modulo-configurable, .construccion-tapas fieldset, .complementos-grid details, .biblioteca-bases, .herraje-opcion, .base-mueble) { background: var(--card); color: var(--text); border-color: var(--border); }
+:root[data-theme="dark"] .corte-button.primary { background: #087f8c; color: #fff; }
+:root[data-theme="dark"] :is(.corte-inicio, .asistente-planos, .fabricacion-mdf, .construccion-resumen, .asistente-diseno, .lista-herrajes, .referencias-galeria figure) { background: var(--surface-soft); color: var(--text); border-color: var(--border); }
+:root[data-theme="dark"] .corte-pieces tr.selected td { background: #15372e; }
+:root[data-theme="dark"] .construccion-advertencia { background: #382e1d; color: #fcd68a; }
+:root[data-theme="dark"] :is(.corte-tool.active, .corte-tool:hover, .corte-button:hover:not(.primary), .herraje-opcion:hover, .base-mueble:hover) { background: #15372e; color: #8de1d2; }
+:root[data-theme="dark"] :is(.corte-config, .corte-heading, .corte-project-fields, .corte-workspace, .corte-inspector) { border-color: var(--border); }
+:root[data-theme="dark"] :is(.corte-inicio p, .corte-empty, .corte-export, .corte-state, .corte-state.ok) { color: var(--muted); }
+:root[data-theme="dark"] :is(.diseno-libre, .libre-propiedades, .libre-herramientas, .libre-camaras, .libre-cabecera, .libre-estado, .libre-ayuda, .libre-parametrico) { background: var(--card); color: var(--text); border-color: var(--border); }
+:root[data-theme="dark"] :is(.libre-cabecera strong, .libre-propiedades summary) { color: var(--text); }
+:root[data-theme="dark"] :is(.libre-cabecera span, .libre-estado, .libre-ayuda) { color: var(--muted); }
+:root[data-theme="dark"] .libre-pendientes { background: #382e1d; color: #fcd68a; }
+:root[data-theme="dark"] .libre-herramientas button[aria-pressed="true"] { background: #15372e; color: #8de1d2; }
+:root[data-theme="dark"] .corte-dialog { background: var(--card); color: var(--text); border-color: var(--border); }
+@media print {
+  .theme-selector { display: none !important; }
+  :root[data-theme="dark"] { --bg: #fff; --card: #fff; --text: #0f172a; --muted: #475569; --border: #cbd5e1; }
+}
+
+@media print {
+  :root[data-theme="dark"] {
+    --primary-text: #2563eb;
+    --theme-bg-86efac: #86efac;
+    --theme-bg-c7d2fe: #c7d2fe;
+    --theme-bg-cbd5e1: #cbd5e1;
+    --theme-bg-dbeafe: #dbeafe;
+    --theme-bg-dcfce7: #dcfce7;
+    --theme-bg-e2e8f0: #e2e8f0;
+    --theme-bg-e6f1e6: #e6f1e6;
+    --theme-bg-e9efec: #e9efec;
+    --theme-bg-eaf0f7: #eaf0f7;
+    --theme-bg-eaf0f8: #eaf0f8;
+    --theme-bg-ecfdf5: #ecfdf5;
+    --theme-bg-edf8f3: #edf8f3;
+    --theme-bg-eee: #eee;
+    --theme-bg-eeeee5: #eeeee5;
+    --theme-bg-eef3fa: #eef3fa;
+    --theme-bg-eff4fa: #eff4fa;
+    --theme-bg-eff4ff: #eff4ff;
+    --theme-bg-eff6ff: #eff6ff;
+    --theme-bg-f0efe8: #f0efe8;
+    --theme-bg-f0f5fc: #f0f5fc;
+    --theme-bg-f0fdf4: #f0fdf4;
+    --theme-bg-f1f4ec: #f1f4ec;
+    --theme-bg-f1f4f8: #f1f4f8;
+    --theme-bg-f1f5f9: #f1f5f9;
+    --theme-bg-f2eddf: #f2eddf;
+    --theme-bg-f3faf5: #f3faf5;
+    --theme-bg-f4f5ed: #f4f5ed;
+    --theme-bg-f5f8fe: #f5f8fe;
+    --theme-bg-f7faff: #f7faff;
+    --theme-bg-f8fafc: #f8fafc;
+    --theme-bg-f8faff: #f8faff;
+    --theme-bg-fafbfc: #fafbfc;
+    --theme-bg-fce9e9: #fce9e9;
+    --theme-bg-fecaca: #fecaca;
+    --theme-bg-fee2e2: #fee2e2;
+    --theme-bg-fef2f2: #fef2f2;
+    --theme-bg-fef3c7: #fef3c7;
+    --theme-bg-fff: #fff;
+    --theme-bg-fff1f0: #fff1f0;
+    --theme-bg-fff7e7: #fff7e7;
+    --theme-bg-fffcf5: #fffcf5;
+    --theme-fg-059669: #059669;
+    --theme-fg-0f172a: #0f172a;
+    --theme-fg-15803d: #15803d;
+    --theme-fg-166534: #166534;
+    --theme-fg-16a34a: #16a34a;
+    --theme-fg-1d4ed8: #1d4ed8;
+    --theme-fg-1e293b: #1e293b;
+    --theme-fg-1e40af: #1e40af;
+    --theme-fg-205546: #205546;
+    --theme-fg-24714f: #24714f;
+    --theme-fg-25634a: #25634a;
+    --theme-fg-2563eb: #2563eb;
+    --theme-fg-334155: #334155;
+    --theme-fg-475569: #475569;
+    --theme-fg-526176: #526176;
+    --theme-fg-64748b: #64748b;
+    --theme-fg-69768a: #69768a;
+    --theme-fg-6b778a: #6b778a;
+    --theme-fg-78869b: #78869b;
+    --theme-fg-7a879a: #7a879a;
+    --theme-fg-806c32: #806c32;
+    --theme-fg-875400: #875400;
+    --theme-fg-87927f: #87927f;
+    --theme-fg-91a4c0: #91a4c0;
+    --theme-fg-946000: #946000;
+    --theme-fg-94a3b8: #94a3b8;
+    --theme-fg-991b1b: #991b1b;
+    --theme-fg-9dafca: #9dafca;
+    --theme-fg-9f3d3d: #9f3d3d;
+    --theme-fg-b45309: #b45309;
+    --theme-fg-b7413b: #b7413b;
+    --theme-line-6695ec: #6695ec;
+    --theme-line-86efac: #86efac;
+    --theme-line-93b5eb: #93b5eb;
+    --theme-line-93b5ee: #93b5ee;
+    --theme-line-94a3b8: #94a3b8;
+    --theme-line-a7f3d0: #a7f3d0;
+    --theme-line-aebacb: #aebacb;
+    --theme-line-b9cdf0: #b9cdf0;
+    --theme-line-bbf7d0: #bbf7d0;
+    --theme-line-c6e5d2: #c6e5d2;
+    --theme-line-cbd5e1: #cbd5e1;
+    --theme-line-d1d5db: #d1d5db;
+    --theme-line-d5dde8: #d5dde8;
+    --theme-line-d78a85: #d78a85;
+    --theme-line-dbe4ef: #dbe4ef;
+    --theme-line-dbe6f5: #dbe6f5;
+    --theme-line-dde4ed: #dde4ed;
+    --theme-line-dfe5d8: #dfe5d8;
+    --theme-line-dfe6ef: #dfe6ef;
+    --theme-line-e2e8f0: #e2e8f0;
+    --theme-line-e4c681: #e4c681;
+    --theme-line-e5eaf1: #e5eaf1;
+    --theme-line-e9edf3: #e9edf3;
+    --theme-line-eef1f5: #eef1f5;
+    --theme-line-f1dfb6: #f1dfb6;
+    --theme-line-fecaca: #fecaca;
+    --theme-line-fff: #fff;
+  }
+}

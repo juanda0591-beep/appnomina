@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog } from '../components/erpUI.jsx'
 import { useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -79,27 +80,23 @@ export default function Colores() {
   if (cargando) {
     return (
       <div>
-        <h2>🎨 Colores</h2>
+        <PageHeader title="Colores" section="PRODUCCIÓN E INVENTARIO" description="Organiza los colores disponibles para los productos y materiales de la fábrica." />
         <div className="banner">Cargando colores...</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>🎨 Colores</h2>
-      <p className="muted small">
-        Catálogo de colores del taller. Se usan para las variantes de producto (armario negro,
-        blanco…) y para marcar materiales por color (vinilo negro, laca blanca).
-      </p>
-
-      {puedeCrear && (
+    <div className="module-shell module-colores">
+      <PageHeader title="Colores" section="PRODUCCIÓN E INVENTARIO" description="Organiza los colores disponibles para los productos y materiales de la fábrica." actions={puedeCrear && (
         <div className="form-actions">
           <button type="button" className="btn-primary" onClick={() => { resetForm(); setFormAbierto(true) }}>
             + Nuevo color
           </button>
         </div>
-      )}
+      )} />
+
+
 
       <div className="card">
         <h3>Colores ({colores.length})</h3>
@@ -110,7 +107,7 @@ export default function Colores() {
         )}
         {colores.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Color</th>
@@ -135,16 +132,16 @@ export default function Colores() {
                       <td className="num">{mats || <span className="muted">—</span>}</td>
                       <td className="num">{vars || <span className="muted">—</span>}</td>
                       <td className="num">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                        <RowActions className="actions" style={{ justifyContent: 'flex-end' }}>
                           {puedeEditar && <button className="btn-secondary btn-sm" onClick={() => startEdit(c)}>Editar</button>}
                           {puedeEliminar && <button className="btn-danger btn-sm" onClick={() => handleEliminar(c)}>Eliminar</button>}
-                        </div>
+                        </RowActions>
                       </td>
                     </tr>
                   )
                 })}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
       </div>
@@ -152,20 +149,22 @@ export default function Colores() {
       {formAbierto && (puedeCrear || (editId && puedeEditar)) && (
         <>
           <div className="overlay" onClick={resetForm} />
-          <form className="modal" onSubmit={handleSubmit}>
-            <h3>{editId ? 'Editar color' : 'Nuevo color'}</h3>
-            <label>Nombre</label>
-            <input value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Negro" autoFocus />
-            <label>Muestra de color</label>
+          <FormDialog className="" title={<>{editId ? 'Editar color' : 'Nuevo color'}</>} onClose={resetForm} onSubmit={handleSubmit}>
+<div className="module-dialog-body">
+
+            <label htmlFor="field-colores-1">Nombre</label>
+            <input id="field-colores-1" value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Negro" autoFocus />
+            <label htmlFor="field-colores-2">Muestra de color</label>
             <div className="row" style={{ alignItems: 'center', gap: 12 }}>
-              <input type="color" value={form.hex} onChange={(e) => setField('hex', e.target.value)} style={{ width: 60, height: 40, padding: 2 }} />
+              <input id="field-colores-2" type="color" value={form.hex} onChange={(e) => setField('hex', e.target.value)} style={{ width: 60, height: 40, padding: 2 }} />
               <input value={form.hex} onChange={(e) => setField('hex', e.target.value)} placeholder="#000000" style={{ flex: 1 }} />
             </div>
-            <div className="form-actions">
+            </div>
+<div className="module-dialog-footer"><div className="form-actions">
               <button type="submit" className="btn-primary">{editId ? 'Guardar cambios' : 'Crear color'}</button>
               <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-            </div>
-          </form>
+            </div></div>
+</FormDialog>
         </>
       )}
     </div>

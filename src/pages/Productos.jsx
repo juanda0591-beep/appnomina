@@ -1,21 +1,25 @@
 import { useState } from 'react'
+import { FocusTrap, Menu } from '@mantine/core'
+import { useFocusReturn } from '@mantine/hooks'
+import { Package, PackageCheck, TriangleAlert, Plus, Search, MoreHorizontal, Pencil,
+  History, ClipboardCheck, Sparkles, Trash2, ChevronLeft, ChevronRight, HelpCircle, X } from 'lucide-react'
 import { useLocalData, http } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { formatCOP, formatFecha, hoyISO } from '../utils/format.js'
+import { formatCOP, formatFecha } from '../utils/format.js'
 import { notify, confirmar } from '../utils/notify.js'
 import Vacio from '../components/Vacio.jsx'
 import AsistenteProducto from '../components/AsistenteProducto.jsx'
 import { formularioDesdeProductoIA, errorRecetaIA } from '../utils/productoIA.js'
 import AsistenteCopyProducto from '../components/AsistenteCopyProducto.jsx'
+import InventarioInicial from '../components/InventarioInicial.jsx'
+import './Productos.css'
 
 const NUEVO_PROCESO = '__nuevo__'
 const emptyProceso = () => ({ nombre: '', pago: '', materiales: [], piezas: [] })
 const emptyRecetaFila = () => ({ materialId: '', cantidad: '', porColor: false, familia: '' })
 const emptyPiezaFila = () => ({ nombre: '', cantidad: '' })
-const hoy = hoyISO
-const emptyEntrada = () => ({ cantidad: '', costoUnitario: '', fecha: hoy(), descripcion: '', varianteId: '' })
-const TIPO_MOV_LABEL = { entrada: 'Compra', produccion: 'Producción' }
+const TIPO_MOV_LABEL = { apertura: 'Apertura', entrada: 'Compra', produccion: 'Producción' }
 const emptyDatos = () => ({
   descripcion: '', valorVenta: '', valorCompra: '', stockApertura: '', stockMinimo: '',
 })
@@ -31,12 +35,15 @@ export default function Productos() {
   // Funciones de mutación y datos globales del context
   const {
     procesosGlobales, colores, addProducto, updateProducto, deleteProducto, addProcesoGlobal,
-    registrarEntradaProducto, getProductoMovimientos, addVariante, updateVariante, deleteVariante
+    getProductoMovimientos, addVariante, updateVariante, deleteVariante
   } = useData()
   const { puede } = useAuth()
   const puedeCrear = puede('productos', 'crear')
   const puedeEditar = puede('productos', 'editar')
   const puedeEliminar = puede('productos', 'eliminar')
+  const puedeApertura = puede('productos', 'apertura')
+  const [productoApertura, setProductoApertura] = useState(null)
+  const [abrirAperturaAlCrear, setAbrirAperturaAlCrear] = useState(false)
 
   const [nombre, setNombre] = useState('')
   const [datos, setDatos] = useState(emptyDatos())
@@ -46,9 +53,13 @@ export default function Productos() {
   const [guardandoCopy, setGuardandoCopy] = useState(false)
   const [formAbierto, setFormAbierto] = useState(false)
   const [desdeIA, setDesdeIA] = useState(false)
+  useFocusReturn({ opened: formAbierto })
 
   // Buscador (por nombre, código o descripción)
   const [busqueda, setBusqueda] = useState('')
+  const [filtroStock, setFiltroStock] = useState('todos')
+  const [pagina, setPagina] = useState(1)
+  const porPagina = 15
 
   // Fila que está creando un proceso nuevo en el catálogo global (índice o null)
   const [filaNuevoProceso, setFilaNuevoProceso] = useState(null)
@@ -74,7 +85,6 @@ export default function Productos() {
   const guardarVariante = async (v, cambios) => {
     try {
       await updateVariante(detalleId, v.id, {
-        stockApertura: cambios.stockApertura != null ? cambios.stockApertura : v.stockApertura,
         stockMinimo: cambios.stockMinimo != null ? cambios.stockMinimo : v.stockMinimo,
       })
       await recargarProductos()
@@ -98,74 +108,18 @@ export default function Productos() {
   const [movimientos, setMovimientos] = useState([])
   const [movimientosProd, setMovimientosProd] = useState(null) // producto cuyos movimientos se ven
 
-  // Entrada de producto comprado
-  const [entradaProd, setEntradaProd] = useState(null) // producto al que se le registra entrada
-  const [entradaForm, setEntradaForm] = useState(emptyEntrada())
-  const [guardandoEntrada, setGuardandoEntrada] = useState(false)
-
   const setDato = (campo, val) => setDatos((d) => ({ ...d, [campo]: val }))
-  const setEntradaField = (campo, val) => setEntradaForm((f) => ({ ...f, [campo]: val }))
 
   const abrirDetalle = (prod) => setDetalleId(prod.id)
-
   const abrirMovimientos = async (prod) => {
-    setMovimientosProd(prod)
-    setMovimientos([])
-    try {
-      setMovimientos(await getProductoMovimientos(prod.id))
-    } catch (err) {
-      notify.error('Error al cargar movimientos: ' + err.message)
-    }
+    setMovimientosProd(prod); setMovimientos([])
+    try { setMovimientos(await getProductoMovimientos(prod.id)) }
+    catch (err) { notify.error('Error al cargar movimientos: ' + err.message) }
   }
-  const cerrarMovimientos = () => {
-    setMovimientosProd(null)
-    setMovimientos([])
-  }
-
-  const abrirEntrada = (prod) => {
-    setEntradaProd(prod)
-    setEntradaForm({
-      ...emptyEntrada(),
-      costoUnitario: prod.valorCompra ? String(prod.valorCompra) : '',
-      varianteId: (prod.variantes && prod.variantes[0]) ? String(prod.variantes[0].id) : '',
-    })
-  }
-  const cerrarEntrada = () => {
-    setEntradaProd(null)
-    setEntradaForm(emptyEntrada())
-  }
-
-  const handleSubmitEntrada = async (e) => {
-    e.preventDefault()
-    const cant = Number(entradaForm.cantidad)
-    if (!(cant > 0)) { notify.error('Indica una cantidad mayor a 0'); return }
-
-    const ok = await confirmar(
-      `¿Registrar entrada de ${cant} unidad(es) de "${entradaProd.nombre}"?`,
-      { titulo: 'Registrar entrada', textoOk: 'Sí, registrar', peligro: false }
-    )
-    if (!ok) return
-
-    setGuardandoEntrada(true)
-    try {
-      await registrarEntradaProducto(entradaProd.id, {
-        cantidad: cant,
-        costoUnitario: Number(entradaForm.costoUnitario) || 0,
-        fecha: entradaForm.fecha,
-        descripcion: entradaForm.descripcion,
-        varianteId: entradaForm.varianteId ? Number(entradaForm.varianteId) : null,
-      })
-      await recargarProductos()
-      notify.ok('Entrada registrada')
-      cerrarEntrada()
-    } catch (err) {
-      notify.error('Error al registrar la entrada: ' + err.message)
-    } finally {
-      setGuardandoEntrada(false)
-    }
-  }
+  const cerrarMovimientos = () => { setMovimientosProd(null); setMovimientos([]) }
 
   const resetForm = () => {
+    setAbrirAperturaAlCrear(false)
     setDesdeIA(false)
     setNombre('')
     setDatos(emptyDatos())
@@ -296,7 +250,7 @@ export default function Productos() {
       descripcion: datos.descripcion,
       valorVenta: datos.valorVenta,
       valorCompra: datos.valorCompra,
-      stockApertura: datos.stockApertura,
+      ...(!editando ? { stockApertura: 0 } : {}),
       stockMinimo: datos.stockMinimo,
     }
     try {
@@ -305,9 +259,10 @@ export default function Productos() {
         await recargarProductos()
         notify.ok('Producto actualizado')
       } else {
-        await addProducto(payload)
+        const creado = await addProducto(payload)
         await recargarProductos()
         notify.ok('Producto creado')
+        if (abrirAperturaAlCrear && puedeApertura) setProductoApertura(creado)
       }
       resetForm()
     } catch (err) {
@@ -372,20 +327,28 @@ export default function Productos() {
 
   // Filtra los productos por nombre, código o descripción (búsqueda insensible a mayúsculas)
   const q = busqueda.trim().toLowerCase()
-  const productosFiltrados = q
-    ? productos.filter((p) =>
+  const productosFiltrados = productos.filter((p) => {
+    const coincide = !q || (
         (p.nombre || '').toLowerCase().includes(q) ||
         (p.codigo || '').toLowerCase().includes(q) ||
         (p.descripcion || '').toLowerCase().includes(q)
       )
-    : productos
+    return coincide && (filtroStock === 'todos'
+      || (filtroStock === 'disponibles' && p.stock > 0)
+      || (filtroStock === 'bajo' && stockBajo(p)))
+  })
+  const totalPaginas = Math.max(1, Math.ceil(productosFiltrados.length / porPagina))
+  const paginaActual = Math.min(pagina, totalPaginas)
+  const inicioPagina = (paginaActual - 1) * porPagina
+  const productosPagina = productosFiltrados.slice(inicioPagina, inicioPagina + porPagina)
+  const elegirFiltro = (filtro) => { setFiltroStock(filtro); setPagina(1) }
 
   const cargando = cargandoProductos || cargandoMateriales
 
   if (cargando) {
     return (
       <div>
-        <h2>📦 Productos y procesos</h2>
+        <h2>Productos</h2>
         <div className="banner">Cargando productos...</div>
       </div>
     )
@@ -394,38 +357,36 @@ export default function Productos() {
   if (!productos || !materiales) {
     return (
       <div>
-        <h2>📦 Productos y procesos</h2>
+        <h2>Productos</h2>
         <div className="banner error">No se pudieron cargar los datos necesarios</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>📦 Productos y procesos</h2>
-      <p className="muted">
-        Define cada producto (ej: "Armario 3 cuerpos") y los procesos que se le hacen
-        (ej: pintura $5, armado $8). El pago es por unidad realizada. Si el proceso consume
-        materiales (ej: corte gasta 1 lámina de MDF), agrégalos ahí mismo.
-      </p>
-
-      {puedeCrear && (
-        <div className="form-actions">
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => { resetForm(); setFormAbierto(true) }}
-          >
-            + Nuevo producto
-          </button>
+    <div className="productos-page">
+      <div className="erp-page-header">
+        <div>
+          <span className="erp-eyebrow">CATÁLOGO E INVENTARIO</span>
+          <h2>Productos</h2>
+          <p className="muted">Administra tus productos, existencias y procesos de fabricación.</p>
         </div>
-      )}
+        <div className="product-header-actions">{puedeCrear && <button type="button" className="btn-primary" onClick={() => { resetForm(); setFormAbierto(true) }}><Plus size={18} aria-hidden="true" />Nuevo producto</button>}</div>
+      </div>
+      <p className="product-manufacturing-note">Inventario de fábrica: las nuevas unidades ingresan al terminar la producción. Las compras de materiales se gestionan en Materiales.</p>
+      {productoApertura && puedeApertura && <InventarioInicial producto={productoApertura} onCerrar={() => setProductoApertura(null)} onActualizar={recargarProductos} />}
+
+      <div className="product-overview" aria-label="Resumen del inventario">
+        <div className="product-stat"><span className="product-stat-icon"><Package size={21} aria-hidden="true" /></span><div><span>Productos registrados</span><strong>{productos.length}</strong></div></div>
+        <div className="product-stat"><span className="product-stat-icon stock"><PackageCheck size={21} aria-hidden="true" /></span><div><span>Con existencias</span><strong>{productos.filter((p) => p.stock > 0).length}</strong></div></div>
+        <div className="product-stat"><span className="product-stat-icon warning"><TriangleAlert size={21} aria-hidden="true" /></span><div><span>En mínimo o por debajo</span><strong>{productos.filter(stockBajo).length}</strong></div></div>
+      </div>
 
       {formAbierto && (puedeCrear || (editId && puedeEditar)) && (
       <>
       <div className="overlay" onClick={resetForm} />
-      <form className="card modal modal-lg" onSubmit={handleSubmit}>
-        <h3>{editId ? 'Editar producto' : 'Nuevo producto'}</h3>
+      <FocusTrap><form className="card modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="product-form-title" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); resetForm() } }} onSubmit={handleSubmit}>
+        <div className="product-modal-heading"><h3 id="product-form-title">{editId ? 'Editar producto' : 'Nuevo producto'}</h3><button type="button" aria-label="Cerrar formulario" onClick={resetForm}><X size={18} aria-hidden="true" /></button></div>
         {!editId && puedeCrear && puede('productos', 'ver') && puede('materiales', 'ver') && (
           <AsistenteProducto onAplicar={async (borrador) => {
             const hayDatos = nombre.trim() || Object.values(datos).some((v) => v !== '')
@@ -490,13 +451,8 @@ export default function Productos() {
 
         <div className="row">
           <div style={{ flex: 1 }}>
-            <label>Stock de apertura</label>
-            <input
-              type="number" min="0" step="any"
-              value={datos.stockApertura}
-              onChange={(e) => setDato('stockApertura', e.target.value)}
-              placeholder="0"
-            />
+            <label htmlFor="producto-apertura">Stock de apertura{editId ? ' (histórico)' : ''}</label>
+            <output id="producto-apertura" className="product-opening-value">{editId ? Number(datos.stockApertura) : 0}</output>
           </div>
           <div style={{ flex: 1 }}>
             <label>Mínimo de alerta</label>
@@ -510,7 +466,7 @@ export default function Productos() {
         </div>
         <p className="muted small">
           Valor del stock inicial (apertura × valor de compra): <strong>{formatCOP(valorStockInicial)}</strong>.
-          {' '}El stock se abastece solo cuando termina una orden de producción de este producto.
+          {' '}El producto se crea en cero. Usa Apertura para registrar las existencias iniciales por color; las unidades nuevas ingresan desde producción terminada.
         </p>
 
         <label>Procesos</label>
@@ -664,100 +620,84 @@ export default function Productos() {
           + Agregar proceso
         </button>
 
-        <div className="form-actions">
+        {!editId && puedeApertura && <div className="opening-create-option"><button type="button" className="btn-secondary" aria-pressed={abrirAperturaAlCrear} onClick={() => setAbrirAperturaAlCrear((v) => !v)}><ClipboardCheck size={17} aria-hidden="true" />Apertura{abrirAperturaAlCrear ? ' activada' : ''}</button><p className="muted small">{abrirAperturaAlCrear ? 'Al crear el producto se abrirá la hoja de colores y cantidades iniciales.' : 'Activa esta opción para registrar el inventario inicial al crear el producto.'}</p></div>}
+        <div className="form-actions product-modal-actions">
           <button type="submit" className="btn-primary">
-            {editId ? 'Guardar cambios' : 'Crear producto'}
+            {editId ? 'Guardar cambios' : abrirAperturaAlCrear ? 'Crear producto y abrir apertura' : 'Crear producto'}
           </button>
           <button type="button" className="btn-secondary" onClick={resetForm}>
             Cancelar
           </button>
         </div>
-      </form>
+      </form></FocusTrap>
       </>
       )}
 
-      <div className="card">
-        <h3>Productos registrados ({productos.length})</h3>
-
-        {productos.length > 0 && (
-          <input
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="🔎 Buscar por nombre, código o descripción…"
-            style={{ marginBottom: 12 }}
-          />
-        )}
+      <section className="card product-catalog" aria-labelledby="product-catalog-title">
+        <div className="product-catalog-head"><div><h3 id="product-catalog-title">Catálogo de productos <span className="product-count">{productos.length}</span></h3><p className="muted small">Consulta precios, revisa el stock y accede al detalle de cada producto.</p></div></div>
+        <div className="product-toolbar">
+          <div className="product-filters" role="group" aria-label="Filtrar por existencias">
+            <button type="button" aria-pressed={filtroStock === 'todos'} onClick={() => elegirFiltro('todos')}>Todos</button>
+            <button type="button" aria-pressed={filtroStock === 'disponibles'} onClick={() => elegirFiltro('disponibles')}>Con existencias</button>
+            <button type="button" aria-pressed={filtroStock === 'bajo'} onClick={() => elegirFiltro('bajo')}>Stock bajo</button>
+          </div>
+          <div className="product-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label="Buscar productos" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setPagina(1) }} placeholder="Buscar nombre, código o descripción…" /></div>
+        </div>
+        <p className="sr-only" role="status">{productosFiltrados.length} productos encontrados. Página {paginaActual} de {totalPaginas}.</p>
 
         {productos.length === 0 && (
-          <Vacio icono="📦" titulo="Aún no hay productos">
+          <Vacio icono={<Package size={30} aria-hidden="true" />} titulo="Aún no hay productos">
             Crea el primero para empezar a fabricar y cotizar.
           </Vacio>
         )}
         {productos.length > 0 && productosFiltrados.length === 0 && (
-          <p className="muted">Ningún producto coincide con la búsqueda.</p>
+          <div className="product-no-results"><Search size={25} aria-hidden="true" /><h3>No encontramos productos</h3><p className="muted">Prueba otro nombre o cambia el filtro de existencias.</p><button type="button" className="btn-secondary" onClick={() => { setBusqueda(''); elegirFiltro('todos') }}>Limpiar filtros</button></div>
         )}
 
         {productosFiltrados.length > 0 && (
-          <div className="table-wrap">
-            <table className="table">
+          <div className="table-wrap product-table-wrap">
+            <table className="table product-table">
               <thead>
                 <tr>
                   <th>Código</th>
-                  <th>Producto</th>
-                  <th className="num">V. compra</th>
-                  <th className="num">V. venta</th>
+                  <th className="product-name-column">Producto</th>
+                  <th className="num">Compra</th>
+                  <th className="num">Venta</th>
                   <th className="num">Stock</th>
                   <th className="num">Mínimo</th>
                   <th className="num">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {productosFiltrados.map((prod) => (
+                {productosPagina.map((prod) => (
                   <tr
                     key={prod.id}
-                    className={`chip-clicable ${stockBajo(prod) ? 'fila-alerta' : ''}`}
-                    onClick={() => abrirDetalle(prod)}
                   >
-                    <td className="muted small">{prod.codigo}</td>
-                    <td>
-                      <strong>{prod.nombre}</strong>
-                      {prod.descripcion && <div className="muted small">{prod.descripcion}</div>}
+                    <td data-label="Código" className="product-code">{prod.codigo}</td>
+                    <td className="product-name-cell">
+                      <button type="button" className="product-name" onClick={() => abrirDetalle(prod)}>{prod.nombre}</button>
+                      {prod.descripcion && <div className="product-description" title={prod.descripcion}>{prod.descripcion}</div>}
                     </td>
-                    <td className="num">{formatCOP(prod.valorCompra)}</td>
-                    <td className="num">{formatCOP(prod.valorVenta)}</td>
-                    <td className="num">
-                      {prod.stock}
-                      {stockBajo(prod) && <span className="chip warn" style={{ marginLeft: 8 }}>⚠️ Bajo</span>}
+                    <td data-label="Compra" className="num">{formatCOP(prod.valorCompra)}</td>
+                    <td data-label="Venta" className="num product-price">{formatCOP(prod.valorVenta)}</td>
+                    <td data-label="Stock" className="num">
+                      <span className={stockBajo(prod) ? 'product-stock low' : 'product-stock'}>{prod.stock}{stockBajo(prod) && <><TriangleAlert size={13} aria-hidden="true" /><span>Bajo</span></>}</span>
                     </td>
-                    <td className="num">{prod.stockMinimo}</td>
-                    <td className="num">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
-                        <button className="btn-secondary btn-sm" onClick={() => abrirMovimientos(prod)}>
-                          🕑 Movimientos
-                        </button>
-                        {puedeCrear && (
-                          <button className="btn-secondary btn-sm" onClick={() => abrirEntrada(prod)}>
-                            + Entrada
-                          </button>
-                        )}
-                        {puedeEditar && (
-                          <>
-                            <button className="btn-secondary btn-sm" onClick={() => startEdit(prod)}>Editar</button>
-                            <button className="btn-secondary btn-sm" onClick={() => setCopyProducto(prod)}>Regenerar copy IA</button>
-                          </>
-                        )}
-                        {puedeEliminar && (
-                          <button
-                            className="btn-danger btn-sm"
-                            onClick={async () => {
-                              if (await confirmar(`¿Eliminar "${prod.nombre}"?`)) deleteProducto(prod.id)
-                            }}
-                          >
-                            Eliminar
-                          </button>
-                        )}
-                        {!puedeCrear && !puedeEditar && !puedeEliminar && <span className="muted small">—</span>}
+                    <td data-label="Mínimo" className="num product-minimum">{prod.stockMinimo}</td>
+                    <td className="num product-actions-cell">
+                      <div className="product-row-actions">
+                        {puedeApertura && <button type="button" className="btn-secondary btn-sm product-edit" aria-label={`Apertura de ${prod.nombre}`} onClick={() => setProductoApertura(prod)}><ClipboardCheck size={14} aria-hidden="true" /><span>Apertura</span></button>}
+                        {puedeEditar && <button type="button" className="btn-secondary btn-sm product-edit" aria-label={`Editar ${prod.nombre}`} onClick={() => startEdit(prod)}><Pencil size={14} aria-hidden="true" /><span>Editar</span></button>}
+                        <Menu position="bottom-end" withinPortal shadow="md" radius="md" width={235}>
+                          <Menu.Target><button type="button" className="product-more" aria-label={`Más opciones de ${prod.nombre}`}><MoreHorizontal size={19} aria-hidden="true" /></button></Menu.Target>
+                          <Menu.Dropdown>
+                            <Menu.Label>Opciones del producto</Menu.Label>
+                            <Menu.Item leftSection={<Package size={16} />} onClick={() => abrirDetalle(prod)}>Ver detalle</Menu.Item>
+                            <Menu.Item leftSection={<History size={16} />} onClick={() => abrirMovimientos(prod)}>Movimientos</Menu.Item>
+                            {puedeEditar && <Menu.Item leftSection={<Sparkles size={16} />} onClick={() => setCopyProducto(prod)}>Generar descripción con IA</Menu.Item>}
+                            {puedeEliminar && <><Menu.Divider /><Menu.Item color="red" leftSection={<Trash2 size={16} />} onClick={async () => { if (await confirmar(`¿Eliminar "${prod.nombre}"?`)) deleteProducto(prod.id) }}>Eliminar producto</Menu.Item></>}
+                          </Menu.Dropdown>
+                        </Menu>
                       </div>
                     </td>
                   </tr>
@@ -766,12 +706,14 @@ export default function Productos() {
             </table>
           </div>
         )}
-      </div>
+        {productosFiltrados.length > 0 && <div className="product-pagination"><span>Mostrando <strong>{inicioPagina + 1}–{Math.min(inicioPagina + porPagina, productosFiltrados.length)}</strong> de {productosFiltrados.length} productos</span><div><button type="button" className="product-page-button" aria-label="Página anterior" disabled={paginaActual === 1} onClick={() => setPagina(paginaActual - 1)}><ChevronLeft size={17} /></button><span>{paginaActual} / {totalPaginas}</span><button type="button" className="product-page-button" aria-label="Página siguiente" disabled={paginaActual === totalPaginas} onClick={() => setPagina(paginaActual + 1)}><ChevronRight size={17} /></button></div></div>}
+      </section>
+      <details className="product-help"><summary><HelpCircle size={16} aria-hidden="true" />Cómo configurar productos y procesos</summary><p>Define los procesos de cada producto, como pintura o armado, y su pago por unidad realizada. Si un proceso consume materiales, agrégalos a su receta. Los mínimos de stock permiten identificar qué productos necesitan reposición.</p></details>
 
       {copyProducto && <>
         <div className="overlay" onClick={() => { if (!guardandoCopy) setCopyProducto(null) }} />
-        <div className="card modal" role="dialog" aria-modal="true" aria-label={`Copy de ${copyProducto.nombre}`}>
-          <h3>Copy de {copyProducto.nombre}</h3>
+        <div className="card modal" role="dialog" aria-modal="true" aria-label={`Descripción de ${copyProducto.nombre}`}>
+          <h3>Descripción de {copyProducto.nombre}</h3>
           <AsistenteCopyProducto key={copyProducto.id} nombre={copyProducto.nombre} descripcion={copyProducto.descripcion || ''}
             procesos={copyProducto.procesos || []} autoGenerar onAplicar={async (copy) => {
               setGuardandoCopy(true)
@@ -779,7 +721,7 @@ export default function Productos() {
                 await http(`/productos/${copyProducto.id}/descripcion`, { method: 'PATCH', body: JSON.stringify({ descripcion: copy }) })
                 await recargarProductos()
                 setCopyProducto(null)
-                notify.ok('Copy del producto actualizado')
+                notify.ok('Descripción del producto actualizada')
               } finally { setGuardandoCopy(false) }
             }} />
           <div className="form-actions"><button type="button" className="btn-secondary" disabled={guardandoCopy} onClick={() => setCopyProducto(null)}>Cancelar</button></div>
@@ -806,7 +748,7 @@ export default function Productos() {
                   <tr>
                     <th>Color</th>
                     <th className="num">Stock</th>
-                    <th className="num">Apertura</th>
+                      <th className="num">Apertura histórica</th>
                     <th className="num">Mínimo</th>
                     {puedeEditar && <th className="num">Acción</th>}
                   </tr>
@@ -821,19 +763,11 @@ export default function Productos() {
                         {v.colorNombre || <span className="muted">Sin color</span>}
                       </td>
                       <td className="num"><strong>{v.stock}</strong></td>
+                      <td className="num">{v.stockApertura}</td>
                       <td className="num">
                         {puedeEditar ? (
                           <input
-                            type="number" min="0" step="any" defaultValue={v.stockApertura}
-                            style={{ width: 70, textAlign: 'right' }}
-                            onBlur={(e) => { const nv = Number(e.target.value) || 0; if (nv !== v.stockApertura) guardarVariante(v, { stockApertura: nv }) }}
-                          />
-                        ) : v.stockApertura}
-                      </td>
-                      <td className="num">
-                        {puedeEditar ? (
-                          <input
-                            type="number" min="0" step="any" defaultValue={v.stockMinimo}
+                            type="number" min="0" step="any" defaultValue={v.stockMinimo} aria-label={`Mínimo de ${v.colorNombre || 'Sin color'}`}
                             style={{ width: 70, textAlign: 'right' }}
                             onBlur={(e) => { const nv = Number(e.target.value) || 0; if (nv !== v.stockMinimo) guardarVariante(v, { stockMinimo: nv }) }}
                           />
@@ -842,7 +776,7 @@ export default function Productos() {
                       {puedeEditar && (
                         <td className="num">
                           {(productoDetalle.variantes || []).length > 1
-                            ? <button className="btn-danger btn-sm" onClick={() => quitarVariante(v)}>Quitar</button>
+                            ? <button className="btn-danger btn-sm" disabled={v.stock !== 0} title={v.stock !== 0 ? 'No se puede quitar un color con existencias' : 'Quitar color sin existencias'} onClick={() => quitarVariante(v)}>Quitar</button>
                             : <span className="muted small">—</span>}
                         </td>
                       )}
@@ -866,7 +800,7 @@ export default function Productos() {
               </div>
             )}
             <p className="muted small" style={{ marginTop: 4 }}>
-              El stock de cada color entra por producción o por "+ Entrada". La apertura y el mínimo se editan aquí mismo.
+              La apertura es histórica y no se puede cambiar. El mínimo solo configura la alerta. Las personas con permiso Apertura de inventario pueden registrar una apertura por producto; después las nuevas unidades ingresan desde producción terminada.
             </p>
 
             <p className="muted small" style={{ marginTop: 8, marginBottom: 4 }}>
@@ -911,14 +845,10 @@ export default function Productos() {
             )}
 
             <div className="form-actions">
+              {puedeApertura && <button type="button" className="btn-secondary" onClick={() => { setProductoApertura(productoDetalle); setDetalleId(null) }}><ClipboardCheck size={16} aria-hidden="true" />Apertura</button>}
               <button className="btn-secondary" onClick={() => { const p = productoDetalle; setDetalleId(null); abrirMovimientos(p) }}>
                 🕑 Movimientos
               </button>
-              {puedeCrear && (
-                <button className="btn-secondary" onClick={() => { const p = productoDetalle; setDetalleId(null); abrirEntrada(p) }}>
-                  + Entrada
-                </button>
-              )}
               {puedeEditar && (
                 <button className="btn-primary" onClick={() => { const p = productoDetalle; setDetalleId(null); startEdit(p) }}>
                   Editar
@@ -936,7 +866,7 @@ export default function Productos() {
           <div className="overlay" onClick={cerrarMovimientos} />
           <div className="modal">
             <h3>Movimientos de "{movimientosProd.nombre}"</h3>
-            <p className="muted small" style={{ marginTop: 0 }}>Entradas por compra y abastecimiento por producción.</p>
+            <p className="muted small" style={{ marginTop: 0 }}>Inventario inicial y abastecimiento por producción. Se conservan las compras antiguas como historial; no se pueden registrar nuevas entradas por compra.</p>
             {movimientos.length === 0 && (
               <Vacio icono="🕑" titulo="Sin movimientos registrados" />
             )}
@@ -947,7 +877,9 @@ export default function Productos() {
                     <tr>
                       <th>Fecha</th>
                       <th>Tipo</th>
+                      <th>Color</th>
                       <th className="num">Cantidad</th>
+                      <th>Responsable</th>
                       <th>Detalle</th>
                     </tr>
                   </thead>
@@ -960,9 +892,11 @@ export default function Productos() {
                             {TIPO_MOV_LABEL[m.tipo] || m.tipo}
                           </span>
                         </td>
+                        <td>{m.colorNombre}</td>
                         <td className={`num ${m.cantidad < 0 ? 'texto-salida' : 'texto-entrada'}`}>
                           {m.cantidad < 0 ? '' : '+'}{m.cantidad}
                         </td>
+                        <td>{m.responsable || 'Histórico sin registro'}{m.registradoEn && <div className="muted small">{new Date(m.registradoEn).toLocaleString('es-CO')}</div>}</td>
                         <td className="muted small">{m.descripcion}</td>
                       </tr>
                     ))}
@@ -977,72 +911,6 @@ export default function Productos() {
         </>
       )}
 
-      {/* Modal: registrar entrada de producto comprado */}
-      {entradaProd && (
-        <>
-          <div className="overlay" onClick={cerrarEntrada} />
-          <form className="modal" onSubmit={handleSubmitEntrada}>
-            <h3>Entrada de "{entradaProd.nombre}"</h3>
-            <p className="muted small" style={{ marginTop: 0 }}>
-              Para productos que compras en vez de fabricar. Suma al stock actual ({entradaProd.stock}).
-            </p>
-            {(entradaProd.variantes || []).length > 1 && (
-              <>
-                <label>Color</label>
-                <select
-                  value={entradaForm.varianteId}
-                  onChange={(e) => setEntradaField('varianteId', e.target.value)}
-                >
-                  {entradaProd.variantes.map((v) => (
-                    <option key={v.id} value={v.id}>{v.colorNombre || 'Sin color'} (stock {v.stock})</option>
-                  ))}
-                </select>
-              </>
-            )}
-            <div className="row">
-              <div style={{ flex: 1 }}>
-                <label>Cantidad</label>
-                <input
-                  type="number" min="0" step="any" placeholder="0"
-                  value={entradaForm.cantidad}
-                  onChange={(e) => setEntradaField('cantidad', e.target.value)}
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label>Valor de compra (unitario)</label>
-                <input
-                  type="number" min="0" step="any" placeholder="0"
-                  value={entradaForm.costoUnitario}
-                  onChange={(e) => setEntradaField('costoUnitario', e.target.value)}
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label>Fecha</label>
-                <input
-                  type="date"
-                  value={entradaForm.fecha}
-                  onChange={(e) => setEntradaField('fecha', e.target.value)}
-                />
-              </div>
-            </div>
-            <label>Descripción (opcional)</label>
-            <input
-              value={entradaForm.descripcion}
-              onChange={(e) => setEntradaField('descripcion', e.target.value)}
-              placeholder="Ej: compra a proveedor X"
-            />
-            <p className="muted small">
-              Si dejas el valor de compra en 0, no se cambia el actual. Si pones uno, actualiza el valor de compra del producto.
-            </p>
-            <div className="form-actions">
-              <button type="submit" className="btn-primary" disabled={guardandoEntrada}>
-                {guardandoEntrada ? 'Guardando…' : 'Registrar entrada'}
-              </button>
-              <button type="button" className="btn-secondary" onClick={cerrarEntrada}>Cancelar</button>
-            </div>
-          </form>
-        </>
-      )}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog, ActionIcon } from '../components/erpUI.jsx'
 import { useMemo, useState } from 'react'
 import { useData } from '../context/DataContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -162,8 +163,8 @@ export default function ControlDinero() {
   const cambiarTab = (nuevoTab) => { setTab(nuevoTab); setPagina(1) }
 
   return (
-    <div>
-      <h2>💰 Control de dinero</h2>
+    <div className="module-shell module-controldinero">
+      <PageHeader title="Control de dinero" section="FINANZAS" description="Revisa ingresos, gastos, comprobantes y el dinero disponible en caja." />
 
       {/* Pestañas */}
       <div className="tabs">
@@ -174,8 +175,7 @@ export default function ControlDinero() {
           ⬇️ Gastos
         </button>
         <button className={`tab ${tab === 'balance' ? 'active' : ''}`} onClick={() => cambiarTab('balance')}>
-          📊 Balance
-        </button>
+          <ActionIcon name="chart" /> Balance</button>
       </div>
 
       {/* Resumen de balance (siempre visible) */}
@@ -223,8 +223,7 @@ export default function ControlDinero() {
 
       {/* Historial de movimientos */}
       <div className="card">
-        <h3>
-          {tab === 'balance' ? 'Historial de movimientos' : tab === 'ingreso' ? 'Ingresos registrados' : 'Gastos registrados'}{' '}
+        <h3>{tab === 'balance' ? 'Historial de movimientos' : tab === 'ingreso' ? 'Ingresos registrados' : 'Gastos registrados'}{' '}
           ({totalMovimientos})
         </h3>
         {(errorMovimientos || errorBalance) && <div className="banner error">{errorMovimientos || errorBalance}</div>}
@@ -236,7 +235,7 @@ export default function ControlDinero() {
         )}
         {movimientos.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Fecha</th>
@@ -317,7 +316,7 @@ export default function ControlDinero() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
         {totalPaginas > 1 && (
@@ -338,17 +337,16 @@ export default function ControlDinero() {
       {formAbierto && (
         <>
           <div className="overlay" onClick={resetForm} />
-          <div className="modal">
-            <h3>{tab === 'ingreso' ? 'Registrar ingreso' : 'Registrar gasto'}</h3>
-            <form onSubmit={handleSubmit}>
+          <FormDialog className="" title={<>{tab === 'ingreso' ? 'Registrar ingreso' : 'Registrar gasto'}</>} onClose={resetForm} onSubmit={handleSubmit}><div className="module-dialog-body">
+
               <div className="row">
                 <div style={{ flex: 1 }}>
-                  <label>Fecha</label>
-                  <input type="date" value={form.fecha} onChange={(e) => setField('fecha', e.target.value)} />
+                  <label htmlFor="field-controldinero-3">Fecha</label>
+                  <input id="field-controldinero-3" type="date" value={form.fecha} onChange={(e) => setField('fecha', e.target.value)} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Categoría</label>
-                  <input
+                  <label htmlFor="field-controldinero-4">Categoría</label>
+                  <input id="field-controldinero-4"
                     list="categorias-dinero"
                     value={form.categoria}
                     onChange={(e) => setField('categoria', e.target.value)}
@@ -361,28 +359,26 @@ export default function ControlDinero() {
                   </datalist>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Monto</label>
-                  <input type="number" min="0" step="any" value={form.monto} onChange={(e) => setField('monto', e.target.value)} />
+                  <label htmlFor="field-controldinero-5">Monto</label>
+                  <input id="field-controldinero-5" type="number" min="0" step="any" value={form.monto} onChange={(e) => setField('monto', e.target.value)} />
                 </div>
               </div>
 
-              <label>Descripción</label>
-              <input value={form.descripcion} onChange={(e) => setField('descripcion', e.target.value)} placeholder="Detalle del movimiento" />
+              <label htmlFor="field-controldinero-1">Descripción</label>
+              <input id="field-controldinero-1" value={form.descripcion} onChange={(e) => setField('descripcion', e.target.value)} placeholder="Detalle del movimiento" />
 
-              <label>Comprobante (PDF, JPG o PNG)</label>
-              <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={onComprobante} />
+              <label htmlFor="field-controldinero-2">Comprobante (PDF, JPG o PNG)</label>
+              <input id="field-controldinero-2" type="file" accept="application/pdf,image/jpeg,image/png" onChange={onComprobante} />
               {form.comprobante && <span className="chip">✅ Comprobante adjunto</span>}
 
-              <div className="form-actions">
+              </div><div className="module-dialog-footer"><div className="form-actions">
                 <button type="submit" className="btn-primary" disabled={guardando}>
                   {guardando ? 'Guardando…' : tab === 'ingreso' ? 'Registrar ingreso' : 'Registrar gasto'}
                 </button>
                 <button type="button" className="btn-secondary" onClick={resetForm}>
                   Cancelar
                 </button>
-              </div>
-            </form>
-          </div>
+              </div></div></FormDialog>
         </>
       )}
     </div>

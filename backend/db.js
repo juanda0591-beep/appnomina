@@ -6,6 +6,8 @@ import { migrarNomina } from './nomina.js'
 import { instalarAuditoria } from './auditoria.js'
 import { migrarPortal } from './portal.js'
 import { migrarWhatsApp } from './whatsapp.js'
+import { migrarInventarioInicial } from './inventario-inicial.js'
+import { migrarControlProduccion } from './produccion-control.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // Ruta de la base de datos: por defecto nomina.db junto a este archivo.
@@ -741,6 +743,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS sesiones (
 );
 CREATE INDEX IF NOT EXISTS sesiones_usuario ON sesiones(usuario_id);`)
 
+migrarInventarioInicial(db)
+migrarControlProduccion(db)
 instalarAuditoria(db)
 migrarPortal(db)
 migrarWhatsApp(db)

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { useLocalData } from '../hooks/useLocalData.js'
+import { CalendarDays, ArrowDownLeft, ArrowUpRight, Wallet, Receipt, HandCoins, Users, Package } from 'lucide-react'
 import { useData } from '../context/DataContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { formatCOP, formatFecha } from '../utils/format.js'
 import { GraficoBarras, GraficoDona, COLOR } from '../components/Grafico.jsx'
-import { NumeroAnimado, Anillo } from '../components/dashboardWidgets.jsx'
+import { NumeroAnimado } from '../components/dashboardWidgets.jsx'
 import Vacio from '../components/Vacio.jsx'
+import PendientesInicio from '../components/PendientesInicio.jsx'
+import { ResponsiveTable } from '../components/erpUI.jsx'
 
 // Calcula la variación porcentual de hoy vs ayer para el badge de tendencia.
 function calcTendencia(hoy, ayer) {
@@ -35,7 +37,7 @@ export default function Dashboard() {
   if (error) {
     return (
       <div>
-        <h2>📊 Inicio</h2>
+        <h2>Inicio</h2>
         <div className="banner error">No se pudo cargar el resumen: {error}</div>
       </div>
     )
@@ -44,33 +46,32 @@ export default function Dashboard() {
   if (cargando || !data) {
     return (
       <div>
-        <h2>📊 Inicio</h2>
+        <h2>Inicio</h2>
         <div className="banner">Cargando resumen…</div>
       </div>
     )
   }
 
   const hoyLargo = new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })
-  // % de los ingresos de hoy que se llevaron los gastos (para el anillo del saldo)
-  const pctGasto = data.ingresos > 0 ? (data.gastos / data.ingresos) * 100 : 0
   const tendIngresos = calcTendencia(data.ingresos, data.ingresosAyer)
   const tendGastos = calcTendencia(data.gastos, data.gastosAyer)
 
   return (
     <div>
-      <div className="dash-hero">
+      <div className="dash-hero erp-page-header">
         <div>
-          <h2>👋 Hola, {usuario}</h2>
-          <p className="muted">Resumen general del sistema</p>
+          <span className="erp-eyebrow">RESUMEN DEL NEGOCIO</span>
+          <h2>Hola, {usuario}</h2>
+          <p className="muted">Una vista general de tus finanzas y tu equipo.</p>
         </div>
-        <span className="dash-fecha">📅 {hoyLargo}</span>
+        <span className="dash-fecha"><CalendarDays size={16} aria-hidden="true" />{hoyLargo}</span>
       </div>
 
       {/* Tarjetas principales de dinero */}
-      <div className="dash-grid">
+      <div className="dash-grid dash-grid-finanzas">
         <div className="dash-card ingreso">
           <div className="dash-card-head">
-            <span className="dash-icon">💵</span>
+            <span className="dash-icon"><ArrowDownLeft size={21} aria-hidden="true" /></span>
             <span className={`dash-trend ${tendIngresos.dir}`}>{tendIngresos.texto}</span>
           </div>
           <span className="dash-label">Ingresos de hoy</span>
@@ -78,53 +79,50 @@ export default function Dashboard() {
         </div>
         <div className="dash-card gasto">
           <div className="dash-card-head">
-            <span className="dash-icon">📉</span>
+            <span className="dash-icon"><ArrowUpRight size={21} aria-hidden="true" /></span>
             <span className={`dash-trend ${tendGastos.dir}`}>{tendGastos.texto}</span>
           </div>
           <span className="dash-label">Gastos de hoy</span>
           <strong className="dash-value"><NumeroAnimado valor={data.gastos} moneda /></strong>
         </div>
         <div className={`dash-card ${data.balance >= 0 ? 'saldo' : 'gasto'}`}>
-          <div className="dash-saldo-body">
-            <div>
-              <span className="dash-label">Saldo en caja</span>
-              <strong className="dash-value"><NumeroAnimado valor={data.balance} moneda /></strong>
-            </div>
-            <Anillo porcentaje={pctGasto} />
-          </div>
+          <div className="dash-card-head"><span className="dash-icon"><Wallet size={21} aria-hidden="true" /></span><span className="dash-sub">Saldo actual</span></div>
+          <span className="dash-label">Saldo en caja</span>
+          <strong className="dash-value"><NumeroAnimado valor={data.balance} moneda /></strong>
         </div>
       </div>
 
       {/* Tarjetas secundarias */}
       <div className="dash-grid">
         <div className="dash-card mini">
-          <span className="dash-icon">🧾</span>
+          <span className="dash-icon"><Receipt size={19} aria-hidden="true" /></span>
           <span className="dash-label">Nómina del mes</span>
           <strong className="dash-value"><NumeroAnimado valor={data.nominaMesTotal} moneda /></strong>
           <span className="dash-sub">{data.nominaMesCantidad} pago(s)</span>
         </div>
         <div className="dash-card mini">
-          <span className="dash-icon">💵</span>
+          <span className="dash-icon"><HandCoins size={19} aria-hidden="true" /></span>
           <span className="dash-label">Préstamos por cobrar</span>
           <strong className="dash-value"><NumeroAnimado valor={data.saldoPrestamos} moneda /></strong>
           <span className="dash-sub">{data.prestamosActivos} activo(s)</span>
         </div>
         <div className="dash-card mini">
-          <span className="dash-icon">👷</span>
+          <span className="dash-icon"><Users size={19} aria-hidden="true" /></span>
           <span className="dash-label">Empleados</span>
           <strong className="dash-value"><NumeroAnimado valor={data.totalEmpleados} /></strong>
         </div>
         <div className="dash-card mini">
-          <span className="dash-icon">📦</span>
+          <span className="dash-icon"><Package size={19} aria-hidden="true" /></span>
           <span className="dash-label">Productos</span>
           <strong className="dash-value"><NumeroAnimado valor={data.totalProductos} /></strong>
         </div>
       </div>
 
+      <PendientesInicio />
       {/* Gráficas */}
       <div className="cards-grid">
         <div className="card">
-          <h3>💵 Ingresos vs Gastos de hoy</h3>
+          <h3>Ingresos y gastos de hoy</h3>
           <GraficoDona
             moneda
             data={[
@@ -134,7 +132,7 @@ export default function Dashboard() {
           />
         </div>
         <div className="card">
-          <h3>🧾 Últimos pagos por empleado</h3>
+          <h3>Últimos pagos por empleado</h3>
           <GraficoBarras
             moneda
             indice="empleado"
@@ -149,14 +147,14 @@ export default function Dashboard() {
 
       {/* Últimas nóminas */}
       <div className="card">
-        <h3>🧾 Últimos pagos de nómina</h3>
+        <h3>Últimos pagos de nómina</h3>
         {data.ultimasNominas.length === 0 ? (
-          <Vacio icono="🧾" titulo="Aún no hay pagos registrados">
+          <Vacio icono={<Receipt size={30} aria-hidden="true" />} titulo="Aún no hay pagos registrados">
             Los pagos de nómina aparecerán aquí.
           </Vacio>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Fecha</th>
@@ -173,7 +171,7 @@ export default function Dashboard() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
       </div>

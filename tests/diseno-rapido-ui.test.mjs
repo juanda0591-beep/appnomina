@@ -1,0 +1,75 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { servidorPrueba } from './portal-helper.mjs'
+const require = createRequire(import.meta.url)
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+
+test('dibujo sencillo: estructura, cotas editables, mover/copiar, historial, guardado y PDF', { timeout: 120000 }, async (t) => {
+  const { base, request, admin, sesion, carpeta } = await servidorPrueba(t)
+  const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 }, serviceWorkers: 'block' })
+  await page.addInitScript((s) => {
+    sessionStorage.setItem('nomina_token', s.token); sessionStorage.setItem('nomina_user', 'admin'); sessionStorage.setItem('nomina_rol', 'admin')
+  }, sesion)
+  const errores = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await page.goto(`${base}/cortes-planos`)
+  await page.getByLabel('Nombre del proyecto', { exact: true }).fill('Mueble sencillo')
+  await page.getByRole('button', { name: 'Crear mueble en 3D', exact: true }).click()
+  const libre = page.getByRole('region', { name: 'Editor de diseño libre' })
+  await libre.getByLabel('Ancho del mueble (cm)', { exact: true }).fill('120')
+  await libre.getByLabel('Entrepaños interiores', { exact: true }).fill('2')
+  await libre.getByRole('button', { name: 'Crear estructura 3D', exact: true }).click()
+  const canvas = libre.getByLabel('Diseño libre 3D interactivo', { exact: true })
+  await page.waitForFunction(() => document.querySelector('.diseno-libre canvas')?.dataset.piezasVisibles === '7')
+  await libre.getByRole('button', { name: 'Editar largo de la pieza', exact: true }).click()
+  await libre.getByLabel('Nuevo largo (cm)', { exact: true }).fill('170')
+  await libre.getByRole('button', { name: 'Aplicar medida', exact: true }).click()
+  assert.equal(await libre.getByLabel('Tablero · Alto / largo (cm)', { exact: true }).inputValue(), '170')
+  await page.getByRole('button', { name: 'Deshacer', exact: true }).click()
+  assert.equal(await libre.getByLabel('Tablero · Alto / largo (cm)', { exact: true }).inputValue(), '180')
+  await page.getByRole('button', { name: 'Rehacer', exact: true }).click()
+  await libre.getByLabel('Tablero de diseño libre', { exact: true }).selectOption('P003-1')
+  await libre.getByLabel('Acción de colocación', { exact: true }).selectOption('copiar')
+  await libre.getByLabel('Espacio entre copias (cm)', { exact: true }).fill('20')
+  await libre.getByRole('button', { name: 'Copiar arriba', exact: true }).click()
+  assert.equal(await canvas.getAttribute('data-piezas-visibles'), '8')
+  assert.equal(await libre.getByLabel('Tablero · Y (mm)', { exact: true }).inputValue(), '218')
+  await libre.getByLabel('Acción de colocación', { exact: true }).selectOption('mover')
+  await libre.getByRole('button', { name: 'Mover derecha', exact: true }).click()
+  assert.equal(await libre.getByLabel('Tablero · X (mm)', { exact: true }).inputValue(), '118')
+  const output = process.env.UI_SCREENSHOT_DIR || carpeta
+  await mkdir(output, { recursive: true })
+  await libre.screenshot({ path: join(output, 'diseno-sencillo-desktop.png') })
+  await page.getByRole('button', { name: 'Guardar version', exact: true }).click()
+  await page.waitForFunction(() => document.querySelector('.corte-subtitle')?.textContent.endsWith('Guardado'))
+  const lista = (await request('/planos-corte', 'GET', undefined, admin)).data
+  const guardado = (await request(`/planos-corte/${lista[0].id}`, 'GET', undefined, admin)).data
+  assert.equal(guardado.proyecto.piezas.find((p) => p.codigo === 'P001').alto, 1700)
+  assert.equal(guardado.proyecto.piezas.find((p) => p.codigo === 'P008').ancho, 1164)
+  assert.equal(guardado.proyecto.montajeManual.find((p) => p.codigo === 'P008').y, 218)
+  const descarga = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'PDF de taller', exact: true }).click()
+  const pdf = join(output, 'mueble-sencillo.pdf')
+  await (await descarga).saveAs(pdf)
+  assert.ok((await readFile(pdf)).length > 5000)
+  await page.getByRole('button', { name: 'Nuevo proyecto', exact: true }).click()
+  await page.getByRole('button', { name: 'Proyectos', exact: true }).click()
+  await page.getByRole('button', { name: 'Abrir', exact: true }).first().click()
+  await libre.waitFor()
+  assert.equal(await canvas.getAttribute('data-piezas-visibles'), '8')
+  await libre.getByLabel('Tablero de diseño libre', { exact: true }).selectOption('P001-1')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await libre.getByRole('button', { name: 'Editar ancho de la pieza', exact: true }).click()
+  await libre.getByLabel('Nuevo ancho (cm)', { exact: true }).fill('45')
+  await libre.getByRole('button', { name: 'Aplicar medida', exact: true }).click()
+  assert.equal(await libre.getByLabel('Tablero · Ancho (cm)', { exact: true }).inputValue(), '45')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Sin desbordamiento en móvil')
+  await libre.screenshot({ path: join(output, 'diseno-sencillo-movil.png') })
+  assert.deepEqual(errores, [])
+})

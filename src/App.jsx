@@ -1,5 +1,10 @@
-import { useState, lazy, Suspense } from 'react'
+import { useEffect, useState, lazy, Suspense } from 'react'
 import { NavLink, Route, Routes, useLocation, Navigate } from 'react-router-dom'
+import { useFocusReturn, useFocusTrap, useMediaQuery } from '@mantine/hooks'
+import { LayoutDashboard, Receipt, ClipboardList, Users, HandCoins, Package, Factory, Layers,
+  Palette, Scissors, ChartNoAxesCombined, ShoppingBag, ContactRound, ShoppingCart, CreditCard,
+  Wallet, History, ChartColumn, Calculator, Building2, Settings, ShieldCheck, Store, UserRound,
+  Menu, PanelLeftClose, ChevronDown, ChevronRight, LogOut, X } from 'lucide-react'
 import Dashboard from './pages/Dashboard.jsx'
 import Productos from './pages/Productos.jsx'
 import Materiales from './pages/Materiales.jsx'
@@ -28,53 +33,67 @@ const CortesPlanos = lazy(() => import('./pages/CortesPlanos.jsx'))
 import { useData } from './context/DataContext.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import MarcaLuxarma from './components/MarcaLuxarma.jsx'
+import ThemeSelector from './components/ThemeSelector.jsx'
 
 // Enlaces del menú. `pagina` se cruza con los permisos del usuario (puede(pagina,'ver')).
 // `solo` marca enlaces de regla fija: 'admin' (gestión de usuarios) o 'todos' (Mi cuenta).
 const links = [
-  { to: '/inicio', label: '🏠 Inicio', pagina: 'inicio' },
-  { to: '/nomina', label: '🧾 Pago de Nómina', pagina: 'nomina' },
+  { to: '/inicio', label: 'Inicio', icon: LayoutDashboard, pagina: 'inicio' },
+  { to: '/productos', label: 'Productos', icon: Package, pagina: 'productos' },
+  {
+    group: 'comercial', label: 'Comercial', icon: ShoppingBag,
+    items: [
+      { to: '/clientes', label: 'Clientes', icon: ContactRound, pagina: 'clientes' },
+      { to: '/pedidos', label: 'Pedidos', icon: ClipboardList, pagina: 'pedidos' },
+      { to: '/ventas', label: 'Ventas', icon: ShoppingCart, pagina: 'ventas' },
+      { to: '/historial-pagos', label: 'Historial de pagos', icon: CreditCard, pagina: 'ventas' },
+      { to: '/portal-mayorista', label: 'Portal mayorista', icon: Store, solo: 'admin' },
+    ],
+  },
   {
     group: 'gestion-nomina-grupo',
-    label: '📋 Gestión de Nómina',
+    label: 'Nómina y equipo', icon: Users,
     items: [
-      { to: '/gestion-nomina', label: '📋 Gestión de Trabajo', pagina: 'gestion-nomina' },
-      { to: '/empleados', label: '👷 Empleados', pagina: 'empleados' },
-      { to: '/prestamos', label: '💵 Préstamos', pagina: 'prestamos' },
+      { to: '/nomina', label: 'Pago de nómina', icon: Receipt, pagina: 'nomina' },
+      { to: '/gestion-nomina', label: 'Gestión de trabajo', icon: ClipboardList, pagina: 'gestion-nomina' },
+      { to: '/empleados', label: 'Empleados', icon: Users, pagina: 'empleados' },
+      { to: '/prestamos', label: 'Préstamos', icon: HandCoins, pagina: 'prestamos' },
+      { to: '/historial', label: 'Historial de nómina', icon: History, pagina: 'historial' },
     ],
   },
-  { to: '/productos', label: '📦 Productos', pagina: 'productos' },
   {
     group: 'fabricacion',
-    label: '🏭 Fabricación',
+    label: 'Producción', icon: Factory,
     items: [
-      { to: '/materiales', label: '🧱 Materiales', pagina: 'materiales' },
-      { to: '/colores', label: '🎨 Colores', pagina: 'colores' },
-      { to: '/cortes-planos', label: '✂️ Cortes y Planos', pagina: 'cortes-planos' },
-      { to: '/gestion-produccion', label: '🏭 Producción', pagina: 'gestion-produccion' },
-      { to: '/produccion-dashboard', label: '📈 Panel Producción', pagina: 'produccion-dashboard' },
+      { to: '/materiales', label: 'Materiales', icon: Layers, pagina: 'materiales' },
+      { to: '/colores', label: 'Colores', icon: Palette, pagina: 'colores' },
+      { to: '/cortes-planos', label: 'Cortes y planos', icon: Scissors, pagina: 'cortes-planos' },
+      { to: '/gestion-produccion', label: 'Gestión de producción', icon: Factory, pagina: 'gestion-produccion' },
+      { to: '/produccion-dashboard', label: 'Panel de producción', icon: ChartNoAxesCombined, pagina: 'produccion-dashboard' },
     ],
   },
   {
-    group: 'comercial',
-    label: '🛒 Comercial',
+    group: 'finanzas', label: 'Finanzas', icon: Wallet,
     items: [
-      { to: '/clientes', label: '🧑‍🤝‍🧑 Clientes', pagina: 'clientes' },
-      { to: '/pedidos', label: '📝 Pedidos', pagina: 'pedidos' },
-      { to: '/ventas', label: '🛒 Ventas', pagina: 'ventas' },
-      { to: '/historial-pagos', label: '💳 Historial de Pagos', pagina: 'ventas' },
+      { to: '/control-dinero', label: 'Control de dinero', icon: Wallet, pagina: 'control-dinero' },
+      { to: '/reportes', label: 'Reportes', icon: ChartColumn, pagina: 'reportes' },
+      { to: '/costos', label: 'Costos', icon: Calculator, pagina: 'costos' },
     ],
   },
-  { to: '/control-dinero', label: '💰 Control de Dinero', pagina: 'control-dinero' },
-  { to: '/historial', label: '📚 Historial', pagina: 'historial' },
-  { to: '/reportes', label: '📊 Reportes', pagina: 'reportes' },
-  { to: '/costos', label: '💲 Costos', pagina: 'costos' },
-  { to: '/empresa', label: '🏢 Empresa', pagina: 'empresa' },
-  { to: '/usuarios', label: '👥 Usuarios', solo: 'admin' },
-  { to: '/administracion', label: 'Administración', solo: 'admin' },
-  { to: '/portal-mayorista', label: '🌿 Portal mayorista', solo: 'admin' },
-  { to: '/cuenta', label: '🔒 Mi cuenta', solo: 'todos' },
+  {
+    group: 'configuracion', label: 'Configuración', icon: Settings,
+    items: [
+      { to: '/empresa', label: 'Empresa', icon: Building2, pagina: 'empresa' },
+      { to: '/usuarios', label: 'Usuarios', icon: Users, solo: 'admin' },
+      { to: '/administracion', label: 'Administración', icon: ShieldCheck, solo: 'admin' },
+      { to: '/cuenta', label: 'Mi cuenta', icon: UserRound, solo: 'todos' },
+    ],
+  },
 ]
+
+function NavIcon({ icon: Icon }) {
+  return <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+}
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false) // cajón deslizante en móvil
@@ -82,9 +101,26 @@ export default function App() {
   const [colapsado, setColapsado] = useState(() => localStorage.getItem('sidebarColapsado') === '1')
   const { usuario, rol, puede, logout } = useAuth()
   const location = useLocation()
+  const esMovil = useMediaQuery('(max-width: 720px)')
+  const menuRef = useFocusTrap(esMovil && menuOpen)
+  useFocusReturn({ opened: esMovil && menuOpen })
 
   // cerrar el menú al cambiar de página (móvil)
   const closeMenu = () => setMenuOpen(false)
+
+  useEffect(() => { setMenuOpen(false) }, [location.pathname])
+  useEffect(() => {
+    if (!menuOpen) return
+    const cerrar = (e) => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('keydown', cerrar)
+    return () => document.removeEventListener('keydown', cerrar)
+  }, [menuOpen])
+  useEffect(() => {
+    if (!esMovil || !menuOpen) return
+    const anterior = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = anterior }
+  }, [esMovil, menuOpen])
 
   const toggleColapsado = () => {
     setColapsado((c) => {
@@ -114,6 +150,9 @@ export default function App() {
 
   const primeraRuta = (l) => (l.group ? l.items[0]?.to : l.to)
   const rutaInicio = primeraRuta(visibles[0]) || '/cuenta'
+  const grupoActual = visibles.find((l) => l.items?.some((it) => it.to === location.pathname))
+  const paginaActual = grupoActual?.items.find((it) => it.to === location.pathname)
+    || visibles.find((l) => l.to === location.pathname)
 
   // Grupos abiertos/cerrados en el menú. Se recuerda entre sesiones (localStorage);
   // si no hay preferencia guardada, un grupo nace abierto si la ruta actual pertenece
@@ -145,10 +184,11 @@ export default function App() {
     <div className={`app ${colapsado ? 'sidebar-colapsado' : ''}`}>
       {/* Barra superior solo visible en móvil */}
       <header className="topbar">
-        <button className="hamburger" onClick={() => setMenuOpen((o) => !o)} aria-label="Menú">
-          ☰
+        <button className="hamburger" onClick={() => setMenuOpen((o) => !o)} aria-label="Abrir menú" aria-expanded={menuOpen} aria-controls="menu-principal">
+          <Menu size={23} aria-hidden="true" />
         </button>
         <span className="topbar-title"><MarcaLuxarma className="marca-luxarma-movil"/></span>
+        <ThemeSelector compact />
       </header>
 
       {menuOpen && <div className="overlay" onClick={closeMenu} />}
@@ -156,11 +196,11 @@ export default function App() {
       {/* Botón flotante para reabrir el menú en escritorio cuando está colapsado */}
       {colapsado && (
         <button className="sidebar-reabrir" onClick={toggleColapsado} aria-label="Mostrar menú" title="Mostrar menú">
-          ☰
+          <Menu size={21} aria-hidden="true" />
         </button>
       )}
 
-      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
+      <aside ref={menuRef} inert={esMovil && !menuOpen ? '' : undefined} id="menu-principal" className={`sidebar ${menuOpen ? 'open' : ''}`}>
         <div className="sidebar-top">
           <h1 className="logo logo-luxarma"><MarcaLuxarma className="marca-luxarma-menu"/></h1>
           <button
@@ -169,26 +209,30 @@ export default function App() {
             aria-label="Ocultar menú"
             title="Ocultar menú"
           >
-            «
+            <PanelLeftClose size={17} aria-hidden="true" />
           </button>
+          <button className="sidebar-close" onClick={closeMenu} aria-label="Cerrar menú"><X size={21} aria-hidden="true" /></button>
         </div>
-        <nav>
+        <div className="sidebar-caption">ESPACIO DE TRABAJO</div>
+        <nav aria-label="Navegación principal">
           {visibles.map((l) =>
             l.group ? (
               <div key={l.group}>
                 <button
                   type="button"
-                  className="nav-group-header"
+                  className={`nav-group-header ${grupoActual?.group === l.group ? 'current' : ''}`}
                   onClick={() => toggleGrupo(l.group)}
+                  aria-expanded={!!gruposAbiertos[l.group]}
+                  aria-controls={`nav-${l.group}`}
                 >
-                  <span>{l.label}</span>
-                  <span>{gruposAbiertos[l.group] ? '▾' : '▸'}</span>
+                  <span className="nav-label"><NavIcon icon={l.icon} />{l.label}</span>
+                  <ChevronDown size={15} className={gruposAbiertos[l.group] ? 'nav-chevron open' : 'nav-chevron'} aria-hidden="true" />
                 </button>
                 {gruposAbiertos[l.group] && (
-                  <div className="nav-group-items">
+                  <div className="nav-group-items" id={`nav-${l.group}`}>
                     {l.items.map((it) => (
                       <NavLink key={it.to} to={it.to} className="navlink" onClick={closeMenu}>
-                        {it.label}
+                        <NavIcon icon={it.icon} /><span>{it.label}</span>
                       </NavLink>
                     ))}
                   </div>
@@ -196,18 +240,25 @@ export default function App() {
               </div>
             ) : (
               <NavLink key={l.to} to={l.to} className="navlink" onClick={closeMenu}>
-                {l.label}
+                <NavIcon icon={l.icon} /><span>{l.label}</span>
               </NavLink>
             )
           )}
         </nav>
         <div className="sidebar-footer">
-          <span className="sidebar-user">👤 {usuario}</span>
-          <button className="btn-logout" onClick={logout}>Cerrar sesión</button>
+          <NavLink to="/cuenta" className="sidebar-profile" onClick={closeMenu}>
+            <span className="user-avatar">{usuario?.slice(0, 2).toUpperCase()}</span>
+            <span><strong>{usuario}</strong><small>{esAdmin ? 'Administrador' : 'Mi cuenta'}</small></span>
+          </NavLink>
+          <button className="btn-logout" onClick={logout}><LogOut size={16} aria-hidden="true" />Cerrar sesión</button>
         </div>
       </aside>
 
       <main className="content">
+        <div className="workspace-bar">
+          <div className="workspace-breadcrumb"><span>Gestión empresarial</span><ChevronRight size={14} aria-hidden="true" />{grupoActual && <><span>{grupoActual.label}</span><ChevronRight size={14} aria-hidden="true" /></>}<strong>{paginaActual?.label || 'LUXARMA'}</strong></div>
+          <div className="workspace-preferences"><ThemeSelector compact /><span className="workspace-account"><UserRound size={15} aria-hidden="true" />{usuario}</span></div>
+        </div>
         <Routes location={location}>
           <Route path="/" element={<Navigate to={rutaInicio} replace />} />
           <Route path="/inicio" element={protegida('inicio', <Dashboard />)} />

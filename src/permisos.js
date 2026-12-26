@@ -11,11 +11,11 @@ export const PAGINAS = [
   { id: 'inicio', label: '🏠 Inicio', to: '/inicio', acciones: ['ver'] },
   { id: 'nomina', label: '🧾 Pago de Nómina', to: '/nomina', acciones: ['ver', 'crear'] },
   { id: 'gestion-nomina', label: '📋 Gestión de Nómina', to: '/gestion-nomina', acciones: ['ver', 'crear', 'editar', 'eliminar'] },
-  { id: 'productos', label: '📦 Productos', to: '/productos', acciones: ['ver', 'crear', 'editar', 'eliminar'] },
+  { id: 'productos', label: '📦 Productos', to: '/productos', acciones: ['ver', 'crear', 'editar', 'eliminar', 'apertura'] },
   { id: 'materiales', label: '🧱 Materiales', to: '/materiales', acciones: ['ver', 'crear', 'editar', 'eliminar'] },
   { id: 'colores', label: '🎨 Colores', to: '/colores', acciones: ['ver', 'crear', 'editar', 'eliminar'] },
   { id: 'cortes-planos', label: '✂️ Cortes y Planos', to: '/cortes-planos', acciones: ['ver', 'crear', 'editar', 'eliminar'] },
-  { id: 'gestion-produccion', label: '🏭 Gestión de Producción', to: '/gestion-produccion', acciones: ['ver', 'crear', 'editar', 'eliminar'] },
+  { id: 'gestion-produccion', label: '🏭 Gestión de Producción', to: '/gestion-produccion', acciones: ['ver', 'crear', 'editar', 'eliminar', 'materiales', 'recepcionar'] },
   { id: 'produccion-dashboard', label: '📈 Dashboard Producción', to: '/produccion-dashboard', acciones: ['ver'] },
   { id: 'empleados', label: '👷 Empleados', to: '/empleados', acciones: ['ver', 'crear', 'editar', 'eliminar'] },
   { id: 'prestamos', label: '💵 Préstamos', to: '/prestamos', acciones: ['ver', 'crear', 'eliminar'] },
@@ -36,10 +36,13 @@ export const ACCION_LABEL = {
   editar: 'Editar',
   eliminar: 'Eliminar',
   exportar: 'Exportar',
+  apertura: 'Apertura de inventario',
+  materiales: 'Materiales de taller',
+  recepcionar: 'Recibir terminados',
 }
 
 // Todas las acciones posibles, en orden, para las columnas de la matriz
-export const TODAS_ACCIONES = ['ver', 'crear', 'editar', 'eliminar', 'exportar']
+export const TODAS_ACCIONES = ['ver', 'crear', 'editar', 'eliminar', 'exportar', 'apertura', 'materiales', 'recepcionar']
 
 // Objeto de permisos con TODO permitido (lo que recibe un usuario "con acceso amplio")
 export function permisosCompletos() {
@@ -67,6 +70,9 @@ export function permisosVacios() {
 // con usuarios creados antes de esta función).
 export function puedeEn(permisos, pagina, accion) {
   if (pagina === 'inicio' && accion === 'ver') return true
+  if (pagina === 'productos' && accion === 'apertura') return permisos?.productos?.apertura === true
+  if (pagina === 'gestion-produccion' && ['materiales', 'recepcionar'].includes(accion)) return permisos?.[pagina]?.[accion] === true
+  if (pagina === 'productos' && accion === 'inventario') return false // Permiso antiguo retirado.
   if (!permisos) return true
   return !!(permisos[pagina] && permisos[pagina][accion])
 }

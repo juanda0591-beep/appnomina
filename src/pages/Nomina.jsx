@@ -1,15 +1,22 @@
 import { useMemo, useRef, useState } from 'react'
+import { Receipt, UserRound, CircleCheck, Plus, X, Save, FileText, ChevronDown, Wallet } from 'lucide-react'
+import { useMediaQuery } from '@mantine/hooks'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 import { formatCOP, hoyISO } from '../utils/format.js'
 import { generarPdfNomina } from '../utils/pdf.js'
 import { notify, confirmar } from '../utils/notify.js'
 import Vacio from '../components/Vacio.jsx'
+import './Nomina.css'
 
 const nuevoItem = () => ({ key: Math.random().toString(36).slice(2), productoId: '', procesoId: '', cantidad: '' })
 const dinero = (n) => Math.round((n + Number.EPSILON) * 100) / 100
 
 export default function Nomina() {
+  const resumenLateral = useMediaQuery('(min-width: 1200px)')
+  const { puede } = useAuth()
+  const puedePagar = puede('nomina', 'crear')
   // Carga local de datos
   const { data: empleados, cargando: cargandoEmpleados } = useLocalData('/empleados')
   const { data: productos, cargando: cargandoProductos } = useLocalData('/productos')
@@ -295,7 +302,7 @@ export default function Nomina() {
   if (cargando) {
     return (
       <div>
-        <h2>🧾 Pago de Nómina</h2>
+        <h2>Pago de nómina</h2>
         <div className="banner">Cargando datos de nómina...</div>
       </div>
     )
@@ -304,21 +311,24 @@ export default function Nomina() {
   if (!empleados || !productos || !prestamos || !tareas) {
     return (
       <div>
-        <h2>🧾 Pago de Nómina</h2>
+        <h2>Pago de nómina</h2>
         <div className="banner error">No se pudieron cargar los datos necesarios</div>
       </div>
     )
   }
 
   return (
-    <fieldset disabled={guardando} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-      <h2>🧾 Pago de Nómina</h2>
-
-      <div className="card">
+    <fieldset disabled={guardando} className="nomina-page">
+      <div className="erp-page-header"><div><span className="erp-eyebrow">NÓMINA Y EQUIPO</span><h2>Pago de nómina</h2><p className="muted">Revisa los trabajos realizados, aplica descuentos y prepara el pago.</p></div><span className="nomina-header-note"><Receipt size={18} aria-hidden="true" />Pago por trabajo realizado</span></div>
+      <div className="nomina-layout">
+      <div className="nomina-fields">
+      <section className="card" aria-labelledby="nomina-empleado-title">
+        <h3 id="nomina-empleado-title" className="nomina-section-title"><span>1</span>Empleado y fecha</h3>
         <div className="row">
           <div style={{ flex: 2 }}>
-            <label>Empleado</label>
+            <label htmlFor="nomina-empleado">Empleado</label>
             <select
+              id="nomina-empleado"
               value={empleadoId}
               onChange={(e) => handleEmpleadoChange(e.target.value)}
             >
@@ -329,20 +339,21 @@ export default function Nomina() {
             </select>
           </div>
           <div style={{ flex: 1 }}>
-            <label>Fecha</label>
-            <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+            <label htmlFor="nomina-fecha">Fecha del pago</label>
+            <input id="nomina-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
           </div>
         </div>
         {empleados.length === 0 && (
           <p className="muted small">Primero agrega empleados y productos.</p>
         )}
-      </div>
+      </section>
 
       {/* Trabajos realizados */}
-      <div className="card">
-        <h3>Trabajos realizados</h3>
-        <div className="table-wrap">
-        <table className="table">
+      <section className="card" aria-labelledby="nomina-trabajos-title">
+        <div className="nomina-section-head"><h3 id="nomina-trabajos-title" className="nomina-section-title"><span>2</span>Trabajos realizados</h3><span className="nomina-count">{items.filter((it) => it.productoId).length} trabajo(s)</span></div>
+        <p className="muted small">Los trabajos cargados desde Gestión de trabajo conservan sus cantidades y tarifas.</p>
+        <div className="table-wrap nomina-work-wrap">
+        <table className="table nomina-work-table">
           <thead>
             <tr>
               <th style={{ width: '28%' }}>Producto</th>
@@ -354,21 +365,22 @@ export default function Nomina() {
             </tr>
           </thead>
           <tbody>
-            {items.map((it) => {
+            {items.map((it, index) => {
               const producto = getProducto(it.productoId)
               const linea = lineas.find((l) => l.key === it.key)
               return (
                 <tr key={it.key}>
-                  <td>
-                    <select disabled={!!it.tareaId} value={it.productoId} onChange={(e) => setItemField(it.key, 'productoId', e.target.value)}>
+                  <td data-label="Producto">
+                    <select aria-label={`Producto del trabajo ${index + 1}`} disabled={!!it.tareaId} value={it.productoId} onChange={(e) => setItemField(it.key, 'productoId', e.target.value)}>
                       <option value="">— Producto —</option>
                       {productos.map((p) => (
                         <option key={p.id} value={p.id}>{p.nombre}</option>
                       ))}
                     </select>
                   </td>
-                  <td>
+                  <td data-label="Proceso">
                     <select
+                      aria-label={`Proceso del trabajo ${index + 1}`}
                       value={it.procesoId}
                       disabled={!producto || !!it.tareaId}
                       onChange={(e) => setItemField(it.key, 'procesoId', e.target.value)}
@@ -381,8 +393,9 @@ export default function Nomina() {
                       ))}
                     </select>
                   </td>
-                  <td className="num">
+                  <td data-label="Cantidad" className="num">
                     <input
+                      aria-label={`Cantidad del trabajo ${index + 1}`}
                       type="number"
                       min="0"
                       step="any"
@@ -392,10 +405,10 @@ export default function Nomina() {
                       placeholder="0"
                     />
                   </td>
-                  <td className="num">{formatCOP(linea?.pago || 0)}</td>
-                  <td className="num"><strong>{formatCOP(linea?.subtotal || 0)}</strong></td>
-                  <td>
-                    <button className="btn-icon danger" title="Quitar" aria-label="Quitar" onClick={() => removeItemRow(it.key)}>✕</button>
+                  <td data-label="Pago por unidad" className="num">{formatCOP(linea?.pago || 0)}</td>
+                  <td data-label="Subtotal" className="num"><strong>{formatCOP(linea?.subtotal || 0)}</strong></td>
+                  <td className="nomina-remove-cell">
+                    <button type="button" className="btn-icon danger" title="Quitar" aria-label={`Quitar trabajo ${index + 1}`} onClick={() => removeItemRow(it.key)}><X size={16} aria-hidden="true" /></button>
                   </td>
                 </tr>
               )
@@ -403,22 +416,22 @@ export default function Nomina() {
           </tbody>
         </table>
         </div>
-        <button className="btn-secondary" onClick={addItemRow}>+ Agregar trabajo</button>
+        <button type="button" className="btn-secondary nomina-add-work" onClick={addItemRow}><Plus size={16} aria-hidden="true" />Agregar trabajo</button>
         <div className="totals-row" style={{ marginTop: 12 }}>
           <span>Subtotal trabajos: <strong>{formatCOP(subtotal)}</strong></span>
         </div>
-      </div>
+      </section>
 
       {/* Descuentos de préstamos */}
-      <div className="card">
-        <h3>Descuentos de préstamos</h3>
+      <section className="card nomina-loans" aria-labelledby="nomina-prestamos-title">
+        <h3 id="nomina-prestamos-title" className="nomina-section-title"><span>3</span>Descuentos de préstamos</h3>
         {!empleadoId && (
-          <Vacio icono="👷" titulo="Selecciona un empleado">
+          <Vacio icono={<UserRound size={25} aria-hidden="true" />} titulo="Selecciona un empleado">
             Elige un empleado arriba para ver sus préstamos.
           </Vacio>
         )}
         {empleadoId && prestamosEmpleado.length === 0 && (
-          <Vacio icono="🎉" titulo="Sin préstamos pendientes" />
+          <Vacio icono={<CircleCheck size={25} aria-hidden="true" />} titulo="Sin préstamos pendientes" />
         )}
         {prestamosEmpleado.map((p) => (
           <div className="row prestamo-row" key={p.id}>
@@ -427,8 +440,9 @@ export default function Nomina() {
               <div className="muted small">Saldo: {formatCOP(p.saldo)}</div>
             </div>
             <div style={{ flex: 1 }}>
-              <label className="small">A descontar</label>
+              <label className="small" htmlFor={`nomina-prestamo-${p.id}`}>A descontar</label>
               <input
+                id={`nomina-prestamo-${p.id}`}
                 type="number"
                 min="0"
                 max={p.saldo}
@@ -452,15 +466,16 @@ export default function Nomina() {
             <span>Total descuentos: <strong className="danger-text">-{formatCOP(totalDescuentos)}</strong></span>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Pago extra (opcional) */}
-      <div className="card">
-        <h3>Pago extra (opcional)</h3>
+      <details className="card nomina-optional">
+        <summary>Pago extra <span>{extra > 0 ? `+${formatCOP(extra)}` : 'Opcional'}</span><ChevronDown size={16} aria-hidden="true" /></summary>
         <div className="row">
           <div style={{ flex: 1 }}>
-            <label className="small">Valor</label>
+            <label className="small" htmlFor="nomina-extra">Valor del pago extra</label>
             <input
+              id="nomina-extra"
               type="number"
               min="0"
               step="any"
@@ -470,8 +485,9 @@ export default function Nomina() {
             />
           </div>
           <div style={{ flex: 2 }}>
-            <label className="small">Detalle del pago extra</label>
+            <label className="small" htmlFor="nomina-extra-detalle">Detalle del pago extra</label>
             <input
+              id="nomina-extra-detalle"
               type="text"
               value={extraDetalle}
               onChange={(e) => setExtraDetalle(e.target.value)}
@@ -484,15 +500,16 @@ export default function Nomina() {
             <span>Pago extra: <strong>+{formatCOP(extra)}</strong></span>
           </div>
         )}
-      </div>
+      </details>
 
       {/* Descuento por trabajo incompleto (opcional) */}
-      <div className="card">
-        <h3>Descuento por trabajo (opcional)</h3>
+      <details className="card nomina-optional">
+        <summary>Descuento por trabajo <span>{descuentoTrabajo > 0 ? `−${formatCOP(descuentoTrabajo)}` : 'Opcional'}</span><ChevronDown size={16} aria-hidden="true" /></summary>
         <div className="row">
           <div style={{ flex: 1 }}>
-            <label className="small">Valor</label>
+            <label className="small" htmlFor="nomina-descuento">Valor del descuento</label>
             <input
+              id="nomina-descuento"
               type="number"
               min="0"
               step="any"
@@ -502,8 +519,9 @@ export default function Nomina() {
             />
           </div>
           <div style={{ flex: 2 }}>
-            <label className="small">Motivo del descuento</label>
+            <label className="small" htmlFor="nomina-descuento-motivo">Motivo del descuento</label>
             <input
+              id="nomina-descuento-motivo"
               type="text"
               value={descTrabajoDetalle}
               onChange={(e) => setDescTrabajoDetalle(e.target.value)}
@@ -516,22 +534,29 @@ export default function Nomina() {
             <span>Descuento por trabajo: <strong className="danger-text">-{formatCOP(descuentoTrabajo)}</strong></span>
           </div>
         )}
-      </div>
+      </details>
 
       {/* Comentario / observaciones */}
-      <div className="card">
-        <h3>Comentario (opcional)</h3>
+      <details className="card nomina-optional">
+        <summary>Comentario <span>{comentario.trim() ? 'Añadido' : 'Opcional'}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+        <label htmlFor="nomina-comentario" className="sr-only">Comentario del pago</label>
         <textarea
+          id="nomina-comentario"
           value={comentario}
           onChange={(e) => setComentario(e.target.value)}
           placeholder="Observaciones que aparecerán en el PDF"
           rows={3}
           style={{ width: '100%' }}
         />
+      </details>
       </div>
 
       {/* Resumen y acciones */}
-      <div className="card resumen">
+      <aside className="card resumen nomina-summary" aria-label="Resumen del pago">
+        <h3><Wallet size={18} aria-hidden="true" />Resumen del pago</h3>
+        <div className="nomina-summary-employee"><UserRound size={16} aria-hidden="true" /><span>{getEmpleado(empleadoId)?.nombre || 'Selecciona un empleado'}</span></div>
+        <details className="nomina-breakdown" open={resumenLateral}>
+        <summary>Desglose del pago<ChevronDown size={15} aria-hidden="true" /></summary>
         <div className="resumen-line"><span>Subtotal trabajos</span><span>{formatCOP(subtotal)}</span></div>
         <div className="resumen-line"><span>Descuentos préstamos</span><span className="danger-text">-{formatCOP(totalDescuentos)}</span></div>
         {extra > 0 && (
@@ -540,18 +565,19 @@ export default function Nomina() {
         {descuentoTrabajo > 0 && (
           <div className="resumen-line"><span>Descuento por trabajo{descTrabajoDetalle.trim() ? ` (${descTrabajoDetalle.trim()})` : ''}</span><span className="danger-text">-{formatCOP(descuentoTrabajo)}</span></div>
         )}
-        <div className="resumen-line total"><span>TOTAL A PAGAR</span><span>{formatCOP(total)}</span></div>
+        </details>
+        <div className="resumen-line total"><span>Total a pagar</span><output aria-label="Total a pagar">{formatCOP(total)}</output></div>
 
         <div className="form-actions">
-          <button className="btn-primary" onClick={handlePagar} disabled={guardando}>
-            {guardando ? 'Guardando…' : '💾 Pagar y generar PDF'}
-          </button>
-          <button className="btn-secondary" onClick={handleVistaPrevia}>👁️ Solo ver PDF</button>
+          {puedePagar && <button className="btn-primary" onClick={handlePagar} disabled={guardando}>
+            <Save size={16} aria-hidden="true" />{guardando ? 'Guardando…' : 'Pagar y generar PDF'}
+          </button>}
+          <button className="btn-secondary" onClick={handleVistaPrevia}><FileText size={16} aria-hidden="true" />Solo ver PDF</button>
         </div>
         <p className="muted small">
-          "Pagar y generar PDF" guarda el pago en el historial y descuenta los saldos de
-          los préstamos. "Solo ver PDF" genera el documento sin guardar nada.
+          {puedePagar ? 'El pago se registra en Historial y aplica los descuentos. Solo ver PDF permite revisar el documento antes de guardar.' : 'Tu usuario puede consultar y generar la vista previa. Registrar pagos requiere el permiso Crear en Nómina.'}
         </p>
+      </aside>
       </div>
 
       {/* Modal: tareas terminadas del empleado */}

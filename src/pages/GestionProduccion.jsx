@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
+import { FocusTrap, Menu } from '@mantine/core'
+import { useFocusReturn } from '@mantine/hooks'
+import { Factory, Plus, Table2, Columns3, Search, ClipboardList, Clock3, CircleCheck, TriangleAlert,
+  MoreHorizontal, Eye, Ban, Trash2, Tags, RotateCcw, X } from 'lucide-react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { formatCOP, formatFecha, formatDuracion } from '../utils/format.js'
-import { notify, confirmar } from '../utils/notify.js'
+import { formatCOP, formatFecha, formatDuracion, hoyISO } from '../utils/format.js'
+import { notify, confirmar, preguntarTexto } from '../utils/notify.js'
 import { generarPdfPegatinas } from '../utils/pdf.js'
+import { procesoActualDe } from '../utils/produccion.js'
 import Vacio from '../components/Vacio.jsx'
+import { NumeroAnimado } from '../components/dashboardWidgets.jsx'
+import './Produccion.css'
+import ControlLote from '../components/ControlLote.jsx'
 
 // Etiquetas de estado, compartidas entre órdenes y tareas (mismos valores).
 // 'cancelada' solo existe en órdenes, las tareas nunca la usan.
@@ -37,7 +45,7 @@ function BarraProgreso({ valor }) {
 // Una orden está atrasada si tiene fecha de entrega pasada y no está terminada.
 function estaAtrasada(orden) {
   if (!orden.fechaEntrega || orden.estado === 'terminada' || orden.estado === 'cancelada') return false
-  return orden.fechaEntrega.slice(0, 10) < new Date().toISOString().slice(0, 10)
+  return orden.fechaEntrega.slice(0, 10) < hoyISO()
 }
 
 // Aviso visual del chequeo de material (MRP). Muestra faltantes o "alcanza".
@@ -51,7 +59,7 @@ function AvisoMaterial({ mrp }) {
     <div className="card card-alerta" style={{ marginTop: 10, marginBottom: 0 }}>
       <strong className="texto-salida">⚠️ Material insuficiente en stock</strong>
       <p className="muted small" style={{ margin: '4px 0 0' }}>
-        Se puede crear igual (el stock quedará en negativo), pero faltaría:
+        No se puede asignar el proceso hasta registrar el material faltante:
       </p>
       <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
         {faltantes.map((i) => (
@@ -64,15 +72,6 @@ function AvisoMaterial({ mrp }) {
   )
 }
 
-// Describe en qué proceso va la orden: el primer proceso sin terminar (en el
-// orden en que se agregaron), o si ya no queda ninguno pendiente.
-function procesoActualDe(orden) {
-  if (orden.tareas.length === 0) return { texto: 'Sin procesos asignados', clase: '' }
-  const actual = orden.tareas.find((t) => t.estado !== 'terminada')
-  if (!actual) return { texto: '✓ Todos los procesos terminados', clase: 'ok' }
-  return { texto: actual.procesoNombre, clase: actual.estado === 'en_progreso' ? 'warn' : '' }
-}
-
 export default function GestionProduccion() {
   // Carga local de datos
   const { data: empleados, cargando: cargandoEmpleados } = useLocalData('/empleados')
@@ -83,13 +82,13 @@ export default function GestionProduccion() {
   // Funciones de mutación y datos globales del context
   const {
     empresa,
-    addTareaProduccion, updateTareaProduccion, terminarTareaProduccion, deleteTareaProduccion,
+    addTareaProduccion, updateTareaProduccion, terminarTareaProduccion,
     getTareaProduccionHistorial,
     addOrdenProduccion, terminarOrdenProduccion, deleteOrdenProduccion,
-    cambiarEstadoOrden, cancelarOrdenProduccion, chequearMaterialOrden,
+    cambiarEstadoOrden, cancelarOrdenProduccion, reabrirOrdenProduccion, chequearMaterialOrden,
     getUnidadesOrden, setGarantiaOrden,
   } = useData()
-  const { puede } = useAuth()
+  const { puede, rol } = useAuth()
 
   // Helper local para obtener empleado
   const getEmpleado = (id) => empleados?.find((e) => String(e.id) === String(id))
@@ -106,10 +105,12 @@ export default function GestionProduccion() {
   const [formOrdenAbierto, setFormOrdenAbierto] = useState(false)
   const [ordenProductoId, setOrdenProductoId] = useState('')
   const [ordenVarianteId, setOrdenVarianteId] = useState('')
+  const [ordenProcesoColor, setOrdenProcesoColor] = useState('')
   const [ordenCantidad, setOrdenCantidad] = useState('')
   const [ordenComentario, setOrdenComentario] = useState('')
   const [ordenFechaEntrega, setOrdenFechaEntrega] = useState('')
   const [mrpOrden, setMrpOrden] = useState(null) // chequeo de material para la nueva orden
+  const [mrpCargando, setMrpCargando] = useState(false), [mrpError, setMrpError] = useState('')
   const [guardandoOrden, setGuardandoOrden] = useState(false)
 
   // --- Formulario: agregar proceso (tarea) a una orden ---
@@ -124,6 +125,9 @@ export default function GestionProduccion() {
   // --- Filtros de órdenes ---
   const [filtroEstado, setFiltroEstado] = useState('')
   const [filtroProductoId, setFiltroProductoId] = useState('')
+  const [busquedaOrden, setBusquedaOrden] = useState('')
+  const [soloAtrasadas, setSoloAtrasadas] = useState(false)
+  useFocusReturn({ opened: formOrdenAbierto })
 
   // --- Modal de seguimiento de una orden (tabla de sus procesos) ---
   const [ordenDetalleId, setOrdenDetalleId] = useState(null)
@@ -170,8 +174,8 @@ export default function GestionProduccion() {
   const mermaDeOrden = (orden) => {
     const tareas = orden?.tareas || []
     if (tareas.length < 2) return null
-    const inicial = Number(tareas[0].cantidad) || 0
-    const final = Number(tareas[tareas.length - 1].cantidad) || 0
+    const inicial = orden.seguimientoVersion === 2 ? tareas.filter((t) => t.procesoNombre === orden.procesosPlan?.[0]?.nombre).reduce((n, t) => n + t.cantidadEntrada, 0) : Number(tareas[0].cantidadEntrada ?? tareas[0].cantidad) || 0
+    const final = orden.seguimientoVersion === 2 ? orden.costoReal.producidas : Number(tareas[tareas.length - 1].cantidad) || 0
     const merma = inicial - final
     const pct = inicial > 0 ? (merma / inicial) * 100 : 0
     return { inicial, final, merma, pct, procesoInicial: tareas[0].procesoNombre, procesoFinal: tareas[tareas.length - 1].procesoNombre }
@@ -181,13 +185,11 @@ export default function GestionProduccion() {
   // se configuraron en el producto, y todos deben estar terminados. Devuelve el
   // motivo si no se puede (para avisar al usuario), o null si está lista.
   const motivoNoTerminar = (orden) => {
-    const producto = productos.find((p) => String(p.id) === String(orden.productoId))
-    const procesosProducto = producto?.procesos || []
-    if (procesosProducto.length === 0) {
-      // Sin receta de procesos no hay contra qué validar: solo exige que lo que tenga esté terminado
-      const pend = orden.tareas.filter((t) => t.estado !== 'terminada').length
-      return pend > 0 ? `Faltan ${pend} proceso(s) por terminar` : null
+    if (orden.seguimientoVersion === 2) {
+      return orden.motivoNoTerminar || null
     }
+    const procesosProducto = orden.procesosPlan || []
+    if (!procesosProducto.length) return 'La orden necesita un plan de fabricación'
     const nombresEnOrden = new Set(orden.tareas.map((t) => (t.procesoNombre || '').toLowerCase()))
     const faltantes = procesosProducto.filter((p) => !nombresEnOrden.has((p.nombre || '').toLowerCase()))
     if (faltantes.length > 0) {
@@ -213,7 +215,7 @@ export default function GestionProduccion() {
   // Cronología del producto: sus procesos vienen del backend en el orden en que se
   // definieron (Corte → Reengrese → Armado → ...). Un proceso solo se puede agregar
   // si todos los anteriores en esa secuencia ya están terminados.
-  const procesosSecuencia = productoDeOrdenSel?.procesos || []
+  const procesosSecuencia = ordenSel?.procesosPlan || []
   const procesosDisponibles = procesosSecuencia.filter((p, idx) => {
     if (procesosUsados.has((p.nombre || '').toLowerCase())) return false
     const anteriores = procesosSecuencia.slice(0, idx)
@@ -236,9 +238,12 @@ export default function GestionProduccion() {
     return ordenesProduccion.filter((o) => {
       if (filtroEstado && o.estado !== filtroEstado) return false
       if (filtroProductoId && String(o.productoId) !== String(filtroProductoId)) return false
+      if (soloAtrasadas && !estaAtrasada(o)) return false
+      const q = busquedaOrden.trim().toLocaleLowerCase('es')
+      if (q && !`#${o.id} ${o.productoNombre} ${o.colorNombre || ''}`.toLocaleLowerCase('es').includes(q)) return false
       return true
     })
-  }, [ordenesProduccion, filtroEstado, filtroProductoId])
+  }, [ordenesProduccion, filtroEstado, filtroProductoId, busquedaOrden, soloAtrasadas])
 
   const tareasSinOrden = useMemo(
     () => tareasProduccion.filter((t) => !t.ordenProduccionId),
@@ -250,6 +255,7 @@ export default function GestionProduccion() {
   const resetOrdenForm = () => {
     setOrdenProductoId('')
     setOrdenVarianteId('')
+    setOrdenProcesoColor('')
     setOrdenCantidad('')
     setOrdenComentario('')
     setOrdenFechaEntrega('')
@@ -265,6 +271,8 @@ export default function GestionProduccion() {
       await addOrdenProduccion({
         productoId: ordenProductoId,
         varianteId: ordenVarianteId ? Number(ordenVarianteId) : null,
+        colorDiferido: !ordenVarianteId,
+        procesoColorId: Number(ordenProcesoColor),
         cantidad: Number(ordenCantidad),
         comentario: ordenComentario,
         fechaEntrega: ordenFechaEntrega || null,
@@ -287,7 +295,8 @@ export default function GestionProduccion() {
       if (!(await confirmar('¿Marcar esta orden como terminada? Se sumará al stock del producto.', { titulo: 'Terminar orden', textoOk: 'Sí, terminar', peligro: false }))) return
     }
     try {
-      await cambiarEstadoOrden(orden.id, estado)
+      if (estado === 'terminada') await terminarOrdenProduccion(orden.id)
+      else await cambiarEstadoOrden(orden.id, estado)
       await recargarOrdenes()
     } catch (e) {
       notify.error('Error: ' + e.message)
@@ -361,7 +370,7 @@ export default function GestionProduccion() {
   const handleEliminarOrden = async (orden) => {
     // Una orden con procesos ya descontó materiales del inventario: no se elimina.
     if (orden.tareas.length > 0) {
-      notify.error('No se puede eliminar: esta orden ya tiene procesos que descontaron materiales. Elimina los procesos primero si de verdad quieres borrarla.')
+      notify.error('No se puede eliminar: esta orden ya tiene procesos que descontaron materiales. Los procesos y sus consumos deben conservarse como historial.')
       return
     }
     if (!(await confirmar(`¿Eliminar la orden de "${orden.productoNombre}"?`, { titulo: 'Eliminar orden', textoOk: 'Sí, eliminar', peligro: true }))) return
@@ -378,12 +387,10 @@ export default function GestionProduccion() {
     const aviso = orden.tareas.length > 0
       ? ' El material ya descontado por sus procesos no se repone automáticamente.'
       : ''
-    if (!(await confirmar(
-      `¿Cancelar la orden de "${orden.productoNombre}"? Quedará cerrada sin sumar al stock.${aviso}`,
-      { titulo: 'Cancelar orden', textoOk: 'Sí, cancelar', peligro: true }
-    ))) return
+    const motivo = await preguntarTexto(`Indica por qué cancelas esta orden.${aviso}`, { titulo: 'Cancelar orden', textoOk: 'Registrar cancelación' })
+    if (!motivo) return
     try {
-      await cancelarOrdenProduccion(orden.id)
+      await cancelarOrdenProduccion(orden.id, motivo)
       await recargarOrdenes()
       notify.ok('Orden cancelada')
     } catch (e) {
@@ -392,11 +399,18 @@ export default function GestionProduccion() {
   }
 
   // ---------- Agregar proceso (tarea) a una orden ----------
+  const handleReabrirOrden = async (orden) => {
+    const motivo = await preguntarTexto('Se retirará del stock lo incorporado por esta orden y se anularán sus etiquetas vigentes. Si hubo ventas posteriores, la reapertura puede bloquearse. Indica el motivo.', { titulo: `Reabrir orden #${orden.id}`, textoOk: 'Autorizar reapertura' })
+    if (!motivo) return
+    try { await reabrirOrdenProduccion(orden.id, motivo); await recargarOrdenes(); notify.ok('Orden reabierta; revisa los procesos antes de terminarla nuevamente') }
+    catch (e) { notify.error(e.message) }
+  }
+
   const abrirTareaForm = (orden) => {
     setTareaFormOrdenId(orden.id)
     setTaEmpleadoId('')
     setTaProcesoId('')
-    setTaCantidad(String(orden.cantidad))
+    setTaCantidad(String(orden.tareas.at(-1)?.cantidad ?? orden.cantidad))
     setTaComentario('')
   }
 
@@ -412,7 +426,7 @@ export default function GestionProduccion() {
     if (!ordenSel) return
     if (!taEmpleadoId) { notify.error('Selecciona un empleado'); return }
     if (!taProcesoId) { notify.error('Selecciona un proceso'); return }
-    if (!(Number(taCantidad) > 0)) { notify.error('Indica una cantidad mayor a 0'); return }
+    if (taCantidad === '' || !Number.isSafeInteger(Number(taCantidad)) || Number(taCantidad) < 0) { notify.error('Indica una cantidad entera mayor o igual a cero'); return }
     setGuardandoTarea(true)
     try {
       const creada = await addTareaProduccion({
@@ -445,14 +459,20 @@ export default function GestionProduccion() {
     const cant = Number(ordenCantidad) || 0
     if (!formOrdenAbierto || !prod || !(cant > 0) || !(prod.procesos?.length)) {
       setMrpOrden(null)
+      setMrpCargando(false)
+      setMrpError('')
       return
     }
     const variante = (prod.variantes || []).find((v) => String(v.id) === String(ordenVarianteId))
     const colorId = variante?.colorId || null
     let cancelado = false
-    chequearMaterialOrden({ procesos: prod.procesos.map((p) => p.id), cantidad: cant, colorId })
+    setMrpOrden(null)
+    setMrpCargando(true)
+    setMrpError('')
+    chequearMaterialOrden({ procesos: prod.procesos.map((p) => p.id), cantidad: cant, colorId, colorDiferido: !ordenVarianteId })
       .then((r) => { if (!cancelado) setMrpOrden(r) })
-      .catch(() => { if (!cancelado) setMrpOrden(null) })
+      .catch((e) => { if (!cancelado) setMrpError(e.message) })
+      .finally(() => { if (!cancelado) setMrpCargando(false) })
     return () => { cancelado = true }
   }, [formOrdenAbierto, ordenProductoId, ordenVarianteId, ordenCantidad, productos])
 
@@ -465,11 +485,11 @@ export default function GestionProduccion() {
       return
     }
     let cancelado = false
-    chequearMaterialOrden({ procesoId: taProcesoId, cantidad: cant })
+    chequearMaterialOrden({ procesoId: taProcesoId, cantidad: cant, ordenId: ordenSel?.id })
       .then((r) => { if (!cancelado) setMrpTarea(r) })
       .catch(() => { if (!cancelado) setMrpTarea(null) })
     return () => { cancelado = true }
-  }, [taProcesoId, taCantidad])
+  }, [taProcesoId, taCantidad, ordenSel?.id])
 
   // ---------- Edición de tareas individuales ----------
   const valorProgreso = (t) => (borradores[t.id]?.progreso ?? t.progreso)
@@ -503,20 +523,10 @@ export default function GestionProduccion() {
   }
 
   const handleTerminarTarea = async (t) => {
+    if (hayBorrador(t)) { notify.error('Guarda primero los cambios de cantidad, merma o responsable antes de terminar el proceso.'); return }
     if (!(await confirmar('¿Marcar este proceso como terminado?', { titulo: 'Terminar proceso', textoOk: 'Sí, terminar', peligro: false }))) return
     try {
       await terminarTareaProduccion(t.id)
-      await recargarTareas()
-      await recargarOrdenes()
-    } catch (e) {
-      notify.error('Error: ' + e.message)
-    }
-  }
-
-  const handleEliminarTarea = async (t) => {
-    if (!(await confirmar('¿Eliminar este proceso? El stock ya descontado no se repone automáticamente.'))) return
-    try {
-      await deleteTareaProduccion(t.id)
       await recargarTareas()
       await recargarOrdenes()
     } catch (e) {
@@ -552,11 +562,14 @@ export default function GestionProduccion() {
   // materiales consumidos y su historial. Se usa tanto dentro de la fila
   // expandida del modal de una orden como en el modal de un proceso sin orden.
   const renderDetalleProceso = (t) => {
-    const bloqueada = !puedeEditar
+    const orden = ordenesProduccion.find((o) => o.id === t.ordenProduccionId)
+    const bloqueada = !puedeEditar || !orden || ['terminada', 'cancelada'].includes(orden.estado)
     const progreso = Number(valorProgreso(t))
     return (
       <div>
         <BarraProgreso valor={progreso} />
+        <p className="muted small">Entrada al proceso: <strong>{t.cantidadEntrada}</strong> · Unidades buenas: <strong>{t.cantidad}</strong> · Tarifa guardada: <strong>{formatCOP(t.pagoUnitario)}</strong></p>
+        {bloqueada && puedeEditar && <p className="banner">La orden está cerrada o es un proceso histórico. Para corregir una orden cerrada, el administrador debe reabrirla con motivo.</p>}
 
         {!bloqueada && (
           <div className="row" style={{ marginTop: 10, alignItems: 'center' }}>
@@ -598,15 +611,15 @@ export default function GestionProduccion() {
         {!bloqueada && (
           <div className="row" style={{ marginTop: 4, alignItems: 'flex-end' }}>
             <div style={{ flex: 1 }}>
-              <label className="small">Cantidad que salió de este proceso</label>
+              <label className="small">Unidades buenas que salieron de este proceso</label>
               <input
-                type="number" min="0" step="any"
+                type="number" min="0" max={t.cantidadEntrada} step="1"
                 value={valorCantidad(t)}
                 onChange={(e) => setBorrador(t.id, 'cantidad', e.target.value)}
               />
             </div>
             <div style={{ flex: 3 }}>
-              <label className="small">Motivo de merma (si salieron menos que en el proceso anterior)</label>
+              <label className="small">Motivo de merma o corrección de cantidad</label>
               <input
                 type="text"
                 value={valorMotivoMerma(t)}
@@ -669,9 +682,7 @@ export default function GestionProduccion() {
           <button className="btn-secondary btn-sm" onClick={() => verHistorial(t)}>
             🕑 Historial
           </button>
-          {puedeEliminar && (
-            <button className="btn-danger btn-sm" onClick={() => handleEliminarTarea(t)}>🗑 Eliminar</button>
-          )}
+          <span className="muted small">Los procesos y consumos se conservan como historial.</span>
         </div>
 
         {historialAbierto === t.id && (
@@ -708,61 +719,43 @@ export default function GestionProduccion() {
   if (cargando) {
     return (
       <div>
-        <h2>🏭 Gestión de Producción</h2>
+        <h2>Gestión de producción</h2>
         <div className="banner">Cargando órdenes de producción...</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>🏭 Gestión de Producción</h2>
-      <p className="muted">
-        Crea una orden por cada lote que vas a fabricar (ej: "Armario Valluno x30") y
-        ve agregando los procesos por los que pasa (corte, armado, pintura...). Desde
-        el seguimiento de cada orden puedes ver en qué proceso va y cuánto material
-        consumió cada uno.
-      </p>
-
-      <div className="form-actions" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        {puedeCrear ? (
-          <button type="button" className="btn-primary" onClick={() => setFormOrdenAbierto(true)}>
-            + Nueva orden
-          </button>
-        ) : <span />}
-        <div className="tabs" style={{ margin: 0, flex: '0 0 auto' }}>
-          <button
-            type="button"
-            className={`tab ${vista === 'tabla' ? 'active' : ''}`}
-            onClick={() => cambiarVista('tabla')}
-          >
-            📋 Tabla
-          </button>
-          <button
-            type="button"
-            className={`tab ${vista === 'kanban' ? 'active' : ''}`}
-            onClick={() => cambiarVista('kanban')}
-          >
-            🟦 Tablero
-          </button>
-        </div>
+    <div className="production-page">
+      <div className="erp-page-header"><div><span className="erp-eyebrow">CONTROL DE FÁBRICA</span><h2>Gestión de producción</h2><p className="muted">Sigue cada lote, sus procesos y las unidades listas para inventario.</p></div>{puedeCrear && <button type="button" className="btn-primary" onClick={() => setFormOrdenAbierto(true)}><Plus size={18} aria-hidden="true" />Nueva orden</button>}</div>
+      <div className="production-overview" aria-label="Resumen de órdenes">
+        <div className="dash-card production-stat"><span className="production-stat-icon"><ClipboardList size={20} aria-hidden="true" /></span><div><span>Pendientes</span><strong><NumeroAnimado valor={ordenesProduccion.filter((o) => o.estado === 'pendiente').length} /></strong></div></div>
+        <div className="dash-card production-stat"><span className="production-stat-icon blue"><Clock3 size={20} aria-hidden="true" /></span><div><span>En progreso</span><strong><NumeroAnimado valor={ordenesProduccion.filter((o) => o.estado === 'en_progreso').length} /></strong></div></div>
+        <div className="dash-card production-stat"><span className="production-stat-icon green"><CircleCheck size={20} aria-hidden="true" /></span><div><span>Terminadas</span><strong><NumeroAnimado valor={ordenesProduccion.filter((o) => o.estado === 'terminada').length} /></strong></div></div>
+        <div className="dash-card production-stat"><span className="production-stat-icon amber"><TriangleAlert size={20} aria-hidden="true" /></span><div><span>Atrasadas</span><strong><NumeroAnimado valor={ordenesProduccion.filter(estaAtrasada).length} /></strong></div></div>
       </div>
+      <p className="production-inventory-note"><Factory size={16} aria-hidden="true" />Las órdenes nuevas permiten avances y recepciones parciales. Solo lo recibido como terminado aumenta el inventario; la apertura inicial se mantiene separada.</p>
 
       {puedeCrear && formOrdenAbierto && (
         <>
-          <div className="overlay" onClick={resetOrdenForm} />
-          <div className="card modal">
-            <h3>Nueva orden de producción</h3>
+          <div className="overlay" onClick={() => { if (!guardandoOrden) resetOrdenForm() }} />
+          <FocusTrap><div className="card modal production-new-order" role="dialog" aria-modal="true" aria-labelledby="production-new-title" onKeyDown={(e) => { if (e.key === 'Escape' && !guardandoOrden) resetOrdenForm() }}>
+            <div className="production-modal-heading"><div><span className="erp-eyebrow">NUEVO LOTE</span><h3 id="production-new-title">Nueva orden de producción</h3></div><button type="button" className="btn-icon" disabled={guardandoOrden} aria-label="Cerrar nueva orden" onClick={resetOrdenForm}><X size={19} /></button></div>
+            <p className="muted small">Crea el lote por referencia y cantidad. Puedes distribuir sus colores al llegar a vinilo o laca.</p>
             <div className="row">
               <div style={{ flex: 2 }}>
-                <label>Producto</label>
+                <label htmlFor="production-new-product">Producto</label>
                 <select
+                  id="production-new-product"
                   value={ordenProductoId}
                   onChange={(e) => {
                     setOrdenProductoId(e.target.value)
                     // Selecciona por defecto la primera variante del producto elegido
                     const prod = productos.find((p) => String(p.id) === String(e.target.value))
-                    setOrdenVarianteId(prod?.variantes?.[0] ? String(prod.variantes[0].id) : '')
+                    setOrdenVarianteId('')
+                    const primerColor = prod?.procesos?.find((p) => p.materiales?.some((m) => m.porColor))
+                      || prod?.procesos?.find((p) => /vinil|laca/i.test(p.nombre)) || prod?.procesos?.at(-1)
+                    setOrdenProcesoColor(primerColor ? String(primerColor.id) : '')
                   }}
                 >
                   <option value="">— Producto —</option>
@@ -772,9 +765,10 @@ export default function GestionProduccion() {
                 </select>
               </div>
               <div style={{ flex: 1 }}>
-                <label>Cantidad</label>
+                <label htmlFor="production-new-quantity">Cantidad a fabricar</label>
                 <input
-                  type="number" min="0" step="any" placeholder="0"
+                  id="production-new-quantity"
+                  type="number" min="1" step="1" placeholder="0"
                   value={ordenCantidad}
                   onChange={(e) => setOrdenCantidad(e.target.value)}
                 />
@@ -784,32 +778,36 @@ export default function GestionProduccion() {
             {(() => {
               const prod = productos.find((p) => String(p.id) === String(ordenProductoId))
               const vars = prod?.variantes || []
-              if (vars.length <= 1) return null
+              if (!prod) return null
               return (
                 <div className="row" style={{ marginTop: 10 }}>
                   <div style={{ flex: 1 }}>
-                    <label>Color a fabricar</label>
-                    <select value={ordenVarianteId} onChange={(e) => setOrdenVarianteId(e.target.value)}>
+                    <label htmlFor="production-new-color">Definición de color</label>
+                    <select id="production-new-color" value={ordenVarianteId} onChange={(e) => setOrdenVarianteId(e.target.value)}>
+                      <option value="">Por definir durante la fabricación</option>
                       {vars.map((v) => (
                         <option key={v.id} value={v.id}>{v.colorNombre || 'Sin color'}</option>
                       ))}
                     </select>
+                    {!ordenVarianteId && <><label htmlFor="production-color-stage">Distribuir colores desde</label><select id="production-color-stage" value={ordenProcesoColor} onChange={(e) => setOrdenProcesoColor(e.target.value)}>{(prod.procesos || []).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select><p className="muted small">Las etapas anteriores trabajan el lote completo sin color. En esta etapa asignarás cantidades por color según las unidades buenas disponibles.</p></>}
                   </div>
                 </div>
               )
             })()}
             <div className="row" style={{ marginTop: 10 }}>
               <div style={{ flex: 1 }}>
-                <label>Fecha de entrega (opcional)</label>
+                <label htmlFor="production-new-date">Fecha de entrega (opcional)</label>
                 <input
+                  id="production-new-date"
                   type="date"
                   value={ordenFechaEntrega}
                   onChange={(e) => setOrdenFechaEntrega(e.target.value)}
                 />
               </div>
               <div style={{ flex: 2 }}>
-                <label>Comentario (opcional)</label>
+                <label htmlFor="production-new-comment">Comentario (opcional)</label>
                 <input
+                  id="production-new-comment"
                   type="text" placeholder="Ej: entrega para el viernes"
                   value={ordenComentario}
                   onChange={(e) => setOrdenComentario(e.target.value)}
@@ -819,11 +817,14 @@ export default function GestionProduccion() {
             </div>
 
             {/* Chequeo preventivo de materiales (MRP) para toda la orden */}
-            {mrpOrden && mrpOrden.items.length > 0 && (
-              <div className="card" style={{ background: '#f8fafc', marginTop: 12, marginBottom: 0 }}>
+            {mrpCargando && <p className="muted small" role="status">Calculando materiales para la cantidad indicada…</p>}
+            {mrpError && <p className="banner error" role="alert">No se pudo consultar los materiales: {mrpError}</p>}
+            {mrpOrden && (
+              <section className="card" aria-label="Materiales necesarios para la orden" style={{ background: 'var(--theme-bg-f8fafc, #f8fafc)', marginTop: 12, marginBottom: 0 }}>
                 <strong className="small">
-                  {mrpOrden.hayFaltantes ? '⚠️ Material insuficiente para esta orden' : '✓ Hay material suficiente'}
+                  {mrpOrden.hayFaltantes ? '⚠️ Material insuficiente para esta orden' : mrpOrden.avisosColor?.length ? 'Revisa los materiales por color' : mrpOrden.pendientesColor?.length ? 'Materiales comunes disponibles · falta definir el color' : mrpOrden.items.length ? '✓ Hay material suficiente' : 'Este producto no tiene materiales configurados'}
                 </strong>
+                {(mrpOrden.items.length > 0 || mrpOrden.pendientesColor?.length > 0) && <>
                 <div className="table-wrap" style={{ marginTop: 6 }}>
                   <table className="table compact">
                     <thead>
@@ -843,66 +844,72 @@ export default function GestionProduccion() {
                           <td className="num">{m.faltante > 0 ? `-${m.faltante}` : '—'}</td>
                         </tr>
                       ))}
+                      {(mrpOrden.pendientesColor || []).map((m) => <tr key={`color-${m.familia}`}><td>{m.materialNombre}</td><td className="num">{m.requerido} {m.unidad}</td><td className="num">Por definir</td><td className="num">Según color</td></tr>)}
                     </tbody>
                   </table>
                 </div>
+                </>}
+                {(mrpOrden.avisosColor || []).map((aviso) => <p className="muted small" key={aviso}>{aviso}</p>)}
+                {mrpOrden.pendientesColor?.length > 0 && <p className="muted small">El consumo por color se estima para todo el lote. Las existencias y faltantes de esos materiales se comprobarán cuando distribuyas los colores.</p>}
                 <p className="muted small" style={{ marginBottom: 0 }}>
-                  Es solo un aviso; puedes crear la orden igual (el material se descuenta al agregar cada proceso).
+                  Cantidades estimadas según la receta y las unidades a fabricar. Crear la orden no descuenta material: se entrega al taller y se consume al registrar los avances.
                 </p>
-              </div>
+              </section>
             )}
 
             {productos.length === 0 && (
               <p className="muted small">Necesitas productos creados para abrir una orden.</p>
             )}
-            <div className="form-actions">
+            <div className="form-actions production-modal-actions">
               <button className="btn-primary" onClick={handleCrearOrden} disabled={guardandoOrden}>
-                {guardandoOrden ? 'Guardando…' : '+ Crear orden'}
+                <Plus size={16} aria-hidden="true" />{guardandoOrden ? 'Guardando…' : 'Crear orden'}
               </button>
-              <button type="button" className="btn-secondary" onClick={resetOrdenForm}>
+              <button type="button" className="btn-secondary" disabled={guardandoOrden} onClick={resetOrdenForm}>
                 Cancelar
               </button>
             </div>
-          </div>
+          </div></FocusTrap>
         </>
       )}
 
       {/* Filtros */}
-      <div className="card">
-        <div className="row">
-          <div style={{ flex: 1 }}>
-            <label className="small">Producto</label>
-            <select value={filtroProductoId} onChange={(e) => setFiltroProductoId(e.target.value)}>
+      <div className="card production-filters">
+          <div className="production-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label="Buscar orden, producto o color" value={busquedaOrden} onChange={(e) => setBusquedaOrden(e.target.value)} placeholder="Buscar orden, producto o color…" /></div>
+          <div>
+            <label className="small" htmlFor="production-filter-product">Producto</label>
+            <select id="production-filter-product" value={filtroProductoId} onChange={(e) => setFiltroProductoId(e.target.value)}>
               <option value="">Todos</option>
               {productos.map((p) => (
                 <option key={p.id} value={p.id}>{p.nombre}</option>
               ))}
             </select>
           </div>
-          <div style={{ flex: 1 }}>
-            <label className="small">Estado</label>
-            <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+          <div>
+            <label className="small" htmlFor="production-filter-status">Estado</label>
+            <select id="production-filter-status" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
               <option value="">Todos</option>
               {Object.entries(ESTADO_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
           </div>
-        </div>
+          <button type="button" className="production-overdue-filter" aria-pressed={soloAtrasadas} onClick={() => setSoloAtrasadas((v) => !v)}><TriangleAlert size={15} aria-hidden="true" />Solo atrasadas</button>
+          {(filtroProductoId || filtroEstado || busquedaOrden || soloAtrasadas) && <button type="button" className="production-clear" onClick={() => { setFiltroProductoId(''); setFiltroEstado(''); setBusquedaOrden(''); setSoloAtrasadas(false) }}>Limpiar filtros</button>}
       </div>
 
       {/* Tabla de órdenes */}
-      <div className="card">
-        <h3>Órdenes de producción ({ordenesFiltradas.length})</h3>
+      <div className="card production-orders">
+        <div className="production-orders-heading"><div><h3>Órdenes de producción <span className="production-count">{ordenesFiltradas.length}</span></h3><p className="muted small">Abre una orden para revisar procesos, materiales y avances.</p></div><div className="production-view" role="group" aria-label="Vista de órdenes"><button type="button" aria-pressed={vista === 'tabla'} onClick={() => cambiarVista('tabla')}><Table2 size={16} aria-hidden="true" />Tabla</button><button type="button" aria-pressed={vista === 'kanban'} onClick={() => cambiarVista('kanban')}><Columns3 size={16} aria-hidden="true" />Tablero</button></div></div>
+        <span className="sr-only" role="status">{ordenesFiltradas.length} órdenes encontradas</span>
         {ordenesFiltradas.length === 0 && (
-          <Vacio icono="🏭" titulo="No hay órdenes para mostrar">
+          <Vacio icono={<Factory size={28} aria-hidden="true" />} titulo="No hay órdenes para mostrar">
             Crea una orden de producción o cambia los filtros.
           </Vacio>
         )}
 
         {ordenesFiltradas.length > 0 && vista === 'tabla' && (
-          <div className="table-wrap">
-            <table className="table">
+          <div className="table-wrap production-table-wrap">
+            <table className="table production-table">
               <thead>
                 <tr>
                   <th>Orden</th>
@@ -922,76 +929,48 @@ export default function GestionProduccion() {
                   return (
                     <tr
                       key={orden.id}
-                      className={`chip-clicable${atrasada ? ' fila-alerta' : ''}`}
-                      onClick={() => setOrdenDetalleId(orden.id)}
+                      className={atrasada ? 'production-row-overdue' : ''}
                     >
-                      <td>#{orden.id}</td>
-                      <td className="muted small">{formatFecha(orden.creado)}</td>
-                      <td className="small">
+                      <td data-label="Orden"><button type="button" className="production-order-link" onClick={() => setOrdenDetalleId(orden.id)}>#{orden.id}</button></td>
+                      <td data-label="Inicio" className="muted small">{formatFecha(orden.creado)}</td>
+                      <td data-label="Entrega" className="small">
                         {orden.fechaEntrega
-                          ? <>{formatFecha(orden.fechaEntrega)}{atrasada && <span className="chip danger" style={{ marginLeft: 6 }}>⚠️ Atrasada</span>}</>
+                          ? <>{formatFecha(orden.fechaEntrega)}{atrasada && <span className="chip danger production-overdue-badge"><TriangleAlert size={11} aria-hidden="true" />Atrasada</span>}</>
                           : <span className="muted">—</span>}
                       </td>
-                      <td>
-                        <strong>{orden.productoNombre || '— eliminado'}</strong>
+                      <td data-label="Producto" className="production-product-cell">
+                        <button type="button" className="production-product-link" onClick={() => setOrdenDetalleId(orden.id)}>{orden.productoNombre || '— eliminado'}</button>
                         {orden.colorNombre && <span className="chip" style={{ marginLeft: 6 }}>{orden.colorNombre}</span>}
                       </td>
-                      <td className="num">{orden.cantidad}</td>
-                      <td>
+                      <td data-label="Cantidad" className="num">{orden.cantidad}</td>
+                      <td data-label="Proceso actual">
                         {actual.clase
                           ? <span className={`chip ${actual.clase}`}>{actual.texto}</span>
                           : <span className="muted small">{actual.texto}</span>}
+                        {actual.detalle && <small className="production-process-pending">{actual.detalle}</small>}
                       </td>
-                      <td>
+                      <td data-label="Estado">
                         <span className={`chip ${orden.estado === 'terminada' ? 'ok' : orden.estado === 'en_progreso' ? 'warn' : orden.estado === 'cancelada' ? 'danger' : ''}`}>
                           {ESTADO_LABEL[orden.estado] || orden.estado}
                         </span>
                       </td>
-                      <td className="num" onClick={(e) => e.stopPropagation()}>
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {puedeCrear && orden.estado !== 'terminada' && orden.estado !== 'cancelada' && (
+                      <td className="num production-actions-cell">
+                        <div className="production-row-actions">
+                          {puedeCrear && orden.seguimientoVersion !== 2 && orden.estado !== 'terminada' && orden.estado !== 'cancelada' && (
                             <button className="btn-secondary btn-sm" onClick={() => abrirTareaForm(orden)}>
-                              + Proceso
+                              <Plus size={14} aria-hidden="true" />Proceso
                             </button>
                           )}
-                          {puedeEditar && orden.estado !== 'terminada' && orden.estado !== 'cancelada' && (() => {
-                            const motivo = motivoNoTerminar(orden)
-                            return (
-                              <button
-                                className="btn-primary btn-sm"
-                                disabled={!!motivo}
-                                title={motivo || 'Marcar la orden como terminada'}
-                                onClick={() => handleTerminarOrden(orden)}
-                              >
-                                ✓ Terminar
-                              </button>
-                            )
-                          })()}
-                          {puedeEditar && orden.estado !== 'terminada' && orden.estado !== 'cancelada' && (
-                            <button className="btn-secondary btn-sm" onClick={() => handleCancelarOrden(orden)}>
-                              ✕ Cancelar
-                            </button>
-                          )}
-                          {orden.estado === 'terminada' && (
-                            <button className="btn-secondary btn-sm" onClick={() => abrirPegatinas(orden)} title="Imprimir pegatinas QR de garantía">
-                              🏷️ Pegatinas
-                            </button>
-                          )}
-                          {puedeEditar && orden.estado === 'cancelada' && (
-                            <button className="btn-secondary btn-sm" onClick={() => handleCambiarEstado(orden, 'en_progreso')} title="Reabrir">
-                              ◀ Reabrir
-                            </button>
-                          )}
-                          {puedeEliminar && (
-                            <button
-                              className="btn-danger btn-sm"
-                              disabled={orden.tareas.length > 0}
-                              title={orden.tareas.length > 0 ? 'No se puede eliminar: ya tiene procesos que descontaron materiales' : 'Eliminar esta orden'}
-                              onClick={() => handleEliminarOrden(orden)}
-                            >
-                              🗑 Eliminar
-                            </button>
-                          )}
+                          {puedeEditar && !['terminada', 'cancelada'].includes(orden.estado) && <button type="button" className="btn-primary btn-sm" disabled={!!motivoNoTerminar(orden)} title={motivoNoTerminar(orden) || 'Terminar orden y abastecer inventario'} onClick={() => handleTerminarOrden(orden)}><CircleCheck size={14} aria-hidden="true" />Terminar</button>}
+                          <Menu position="bottom-end" withinPortal shadow="md" width={235}>
+                            <Menu.Target><button type="button" className="production-more" aria-label={'Opciones de orden ' + orden.id}><MoreHorizontal size={18} aria-hidden="true" /></button></Menu.Target>
+                            <Menu.Dropdown><Menu.Label>Orden #{orden.id}</Menu.Label><Menu.Item leftSection={<Eye size={15} />} onClick={() => setOrdenDetalleId(orden.id)}>Ver seguimiento</Menu.Item>
+                              {orden.estado === 'terminada' && <Menu.Item leftSection={<Tags size={15} />} onClick={() => abrirPegatinas(orden)}>Pegatinas de garantía</Menu.Item>}
+                              {rol === 'admin' && ['terminada', 'cancelada'].includes(orden.estado) && <Menu.Item leftSection={<RotateCcw size={15} />} onClick={() => handleReabrirOrden(orden)}>Reabrir con motivo</Menu.Item>}
+                              {puedeEditar && !['terminada', 'cancelada'].includes(orden.estado) && <Menu.Item leftSection={<Ban size={15} />} onClick={() => handleCancelarOrden(orden)}>Cancelar orden</Menu.Item>}
+                              {puedeEliminar && <><Menu.Divider /><Menu.Item color="red" disabled={orden.tareas.length > 0} leftSection={<Trash2 size={15} />} onClick={() => handleEliminarOrden(orden)}>Eliminar orden</Menu.Item>{orden.tareas.length > 0 && <Menu.Label>No se elimina una orden con procesos.</Menu.Label>}</>}
+                            </Menu.Dropdown>
+                          </Menu>
                         </div>
                       </td>
                     </tr>
@@ -1007,7 +986,7 @@ export default function GestionProduccion() {
             {['pendiente', 'en_progreso', 'terminada', 'cancelada'].map((estado) => {
               const enColumna = ordenesFiltradas.filter((o) => o.estado === estado)
               return (
-                <div className="kanban-col" key={estado}>
+                <div className={'kanban-col production-status-' + estado} key={estado}>
                   <div className="kanban-col-head">
                     <span>{ESTADO_LABEL[estado]}</span>
                     <span className="chip">{enColumna.length}</span>
@@ -1024,10 +1003,11 @@ export default function GestionProduccion() {
                         onClick={() => setOrdenDetalleId(orden.id)}
                       >
                         <div className="kanban-card-head">
-                          <strong>#{orden.id} {orden.productoNombre || '— eliminado'}{orden.colorNombre ? ` · ${orden.colorNombre}` : ''}</strong>
+                          <button type="button" className="production-product-link" onClick={(e) => { e.stopPropagation(); setOrdenDetalleId(orden.id) }}>#{orden.id} {orden.productoNombre || '— eliminado'}{orden.colorNombre ? ` · ${orden.colorNombre}` : ''}</button>
                           <span className="muted small">{orden.cantidad} und</span>
                         </div>
                         <div className="muted small">{actual.texto}</div>
+                        {actual.detalle && <small className="production-process-pending">{actual.detalle}</small>}
                         {orden.fechaEntrega && (
                           <div className="small">
                             📅 {formatFecha(orden.fechaEntrega)}
@@ -1050,8 +1030,8 @@ export default function GestionProduccion() {
                           {estado === 'terminada' && (
                             <button className="btn-secondary btn-sm" onClick={() => abrirPegatinas(orden)} title="Imprimir pegatinas QR de garantía">🏷️</button>
                           )}
-                          {puedeEditar && (estado === 'terminada' || estado === 'cancelada') && (
-                            <button className="btn-secondary btn-sm" onClick={() => handleCambiarEstado(orden, 'en_progreso')} title="Reabrir">◀ Reabrir</button>
+                          {rol === 'admin' && (estado === 'terminada' || estado === 'cancelada') && (
+                            <button className="btn-secondary btn-sm" onClick={() => handleReabrirOrden(orden)} title="Reabrir con motivo">◀ Reabrir</button>
                           )}
                           {puedeEditar && (estado === 'pendiente' || estado === 'en_progreso') && (
                             <button className="btn-danger btn-sm" onClick={() => handleCancelarOrden(orden)} title="Cancelar orden" aria-label="Cancelar orden">✕</button>
@@ -1097,14 +1077,14 @@ export default function GestionProduccion() {
               <div style={{ flex: 1 }}>
                 <label>Cantidad</label>
                 <input
-                  type="number" min="0" step="any" placeholder="0"
+                  type="number" min="0" step="1" placeholder="0"
                   value={taCantidad}
                   onChange={(e) => setTaCantidad(e.target.value)}
                 />
               </div>
             </div>
             <p className="muted small">
-              La cantidad viene precargada con la de la orden ({ordenSel.cantidad}); ajústala si hubo merma en procesos anteriores.
+              Se reciben {ordenSel.tareas.at(-1)?.cantidad ?? ordenSel.cantidad} unidades del paso anterior. Registra aquí esa cantidad; las pérdidas se justifican en el detalle del proceso.
             </p>
             {mrpTarea && mrpTarea.items.length > 0 && (
               <div className={`banner ${mrpTarea.hayFaltantes ? 'error' : ''}`} style={{ marginTop: 6 }}>
@@ -1162,13 +1142,16 @@ export default function GestionProduccion() {
       {ordenDetalle && (
         <>
           <div className="overlay" onClick={cerrarDetalleOrden} />
-          <div className="modal" style={{ width: 'min(820px, 92vw)' }}>
+          <div className="modal" style={{ width: ordenDetalle.seguimientoVersion === 2 ? 'min(1000px, 94vw)' : 'min(820px, 92vw)' }}>
             <h3>Orden #{ordenDetalle.id} — {ordenDetalle.productoNombre}</h3>
+            {ordenDetalle.planOrigen === 'migrado' && <p className="banner">Orden anterior a esta actualización: plan y tarifas conservados con los datos disponibles al migrar; no se reconstruyen valores históricos faltantes.</p>}
+            {rol === 'admin' && ['terminada', 'cancelada'].includes(ordenDetalle.estado) && <button type="button" className="btn-secondary" onClick={() => handleReabrirOrden(ordenDetalle)}><RotateCcw size={15} />Reabrir con motivo</button>}
             <p className="muted small">
               Inicio: {formatFecha(ordenDetalle.creado)} · Cantidad: {ordenDetalle.cantidad} · Estado: {ESTADO_LABEL[ordenDetalle.estado] || ordenDetalle.estado}
               {ordenDetalle.comentario && <> · 💬 {ordenDetalle.comentario}</>}
             </p>
 
+            {ordenDetalle.seguimientoVersion === 2 ? <ControlLote ordenId={ordenDetalle.id} onActualizar={recargarOrdenes} /> : <>
             {ordenDetalle.tareas.length === 0 && (
               <p className="muted">Esta orden todavía no tiene procesos asignados.</p>
             )}
@@ -1178,7 +1161,7 @@ export default function GestionProduccion() {
                 {ordenDetalle.tareas.map((t, idx) => {
                   // Merma respecto al proceso anterior (la cantidad que entró vs la que salió)
                   const prev = idx > 0 ? ordenDetalle.tareas[idx - 1] : null
-                  const merma = prev ? (Number(prev.cantidad) || 0) - (Number(t.cantidad) || 0) : 0
+                  const merma = Number(t.cantidadEntrada ?? prev?.cantidad ?? t.cantidad) - (Number(t.cantidad) || 0)
                   const esUltimo = idx === ordenDetalle.tareas.length - 1
                   // Duración real: si terminó, cuánto duró de inicio a fin; si va en curso,
                   // cuánto lleva desde que empezó; si no ha empezado, no hay nada que mostrar.
@@ -1203,7 +1186,7 @@ export default function GestionProduccion() {
                         </div>
                         <p className="timeline-meta">
                           {nombreEmpleado(t.empleadoId)} · Cantidad: {t.cantidad}
-                          {prev && merma > 0 && <> · <span className="texto-salida">Merma: -{merma}</span></>}
+                          {merma > 0 && <> · <span className="texto-salida">Merma: -{merma}</span></>}
                         </p>
                         {procesoExpandidoId !== t.id && <BarraProgreso valor={t.progreso} />}
                         {procesoExpandidoId === t.id && (
@@ -1221,7 +1204,7 @@ export default function GestionProduccion() {
               const m = mermaDeOrden(ordenDetalle)
               if (!m) return null
               return (
-                <div className="card" style={{ background: '#f8fafc', marginTop: 14, marginBottom: 0 }}>
+                <div className="card" style={{ background: 'var(--theme-bg-f8fafc, #f8fafc)', marginTop: 14, marginBottom: 0 }}>
                   <strong>📉 Merma de la orden</strong>
                   <p className="muted small" style={{ margin: '6px 0 0' }}>
                     Inició con <strong>{m.inicial}</strong> en "{m.procesoInicial}" y terminó con{' '}
@@ -1287,7 +1270,7 @@ export default function GestionProduccion() {
               const gananciaUnit = venta > 0 ? venta - cr.unitario : null
               const margenPct = venta > 0 ? (gananciaUnit / venta) * 100 : null
               return (
-                <div className="card" style={{ background: '#f8fafc', marginTop: 14, marginBottom: 0 }}>
+                <div className="card" style={{ background: 'var(--theme-bg-f8fafc, #f8fafc)', marginTop: 14, marginBottom: 0 }}>
                   <strong>💰 Costo real de la orden</strong>
                   <div className="table-wrap" style={{ marginTop: 6 }}>
                     <table className="table compact">
@@ -1332,6 +1315,7 @@ export default function GestionProduccion() {
               )
             })()}
 
+            </>}
             <div className="form-actions">
               <button className="btn-secondary" onClick={cerrarDetalleOrden}>Cerrar</button>
             </div>

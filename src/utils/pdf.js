@@ -467,7 +467,7 @@ export function generarPdfFabricacion({ empresa, desde, hasta, ordenes, totales 
     doc.setFontSize(9)
     doc.setTextColor(90)
     doc.text(
-      `Inicio: ${formatFecha(o.creado)}   ·   Iniciados: ${o.analisis.iniciados}   ·   Terminados: ${o.estado === 'terminada' ? o.analisis.finales : 0}   ·   Merma: ${o.analisis.merma}`,
+      `Inicio: ${formatFecha(o.creado)}   ·   Iniciados: ${o.analisis.iniciados}   ·   Terminados: ${o.seguimientoVersion === 2 || o.estado === 'terminada' ? o.analisis.finales : 0}   ·   Merma: ${o.analisis.merma}`,
       marginX, y
     )
     y += 3
@@ -1403,7 +1403,7 @@ export async function generarPdfPegatinas({ empresa, ordenId, productoNombre, co
   // Pre-genera el dataURL del QR de cada unidad (alta corrección de errores).
   const qrs = await Promise.all(unidades.map((u) =>
     QRCode.toDataURL(
-      textoGarantiaQR({ empresaNombre, productoNombre, colorNombre, ordenId, unidad: u, procesos }),
+      textoGarantiaQR({ empresaNombre, productoNombre, colorNombre: u.colorNombre || colorNombre, ordenId, unidad: u, procesos }),
       { errorCorrectionLevel: 'M', margin: 1, width: 300 }
     ).catch(() => null)
   ))
@@ -1432,7 +1432,7 @@ function dibujarHojaPegatinas(doc, { empresaNombre, ordenId, productoNombre, col
     for (let c = 0; c < cols && idx < unidades.length; c++) {
       const x = marginX + c * (stickerW + gap)
       dibujarUnaPegatina(doc, x, y, stickerW, stickerH, qrSize, {
-        empresaNombre, ordenId, productoNombre, colorNombre,
+        empresaNombre, ordenId, productoNombre, colorNombre: unidades[idx].colorNombre || colorNombre,
         unidad: unidades[idx], qr: qrs[idx],
       })
       idx++

@@ -11,6 +11,22 @@ empleados por trabajo a destajo. Responsiva: funciona en celular, tablet y compu
 - En desarrollo corren dos procesos (API en `:3001`, web en `:5173`) con proxy.
 - En producción el mismo servidor Express sirve la web compilada en `:3001`.
 
+## Apariencia del ERP
+
+El selector **Apariencia**, en la barra superior y en **Mi cuenta**, permite elegir
+**Claro**, **Oscuro** o **Según el dispositivo**. En móvil está en la cabecera.
+La preferencia se guarda por usuario en este navegador; no se sincroniza entre
+dispositivos. Sin preferencia guardada se conserva el modo claro. La opción
+automática sigue los cambios de apariencia del sistema mientras la app está abierta.
+Las tablas, formularios, alertas, gráficos y menús del ERP comparten la paleta;
+las imágenes, los planos y los PDF conservan sus colores. El catálogo público tiene
+su propia interfaz. La apariencia no cambia cálculos, permisos ni registros.
+
+Los colores se definen en `src/theme.css` y los componentes conservan sus valores
+claros como alternativa. `ThemeProvider` sincroniza la paleta de Mantine y los
+estilos del ERP; `public/theme-init.js` aplica la preferencia antes de iniciar React.
+Validación de preferencias: `node --test tests/tema.test.mjs`.
+
 ## Portal mayorista · etapa 1
 
 El catálogo privado tiene una entrada y una interfaz independientes en `/catalogo/`.
@@ -276,7 +292,181 @@ puede contener errores de interpretación y siempre requiere revisión humana.
 
 Pruebas de los asistentes: `node --test backend/ia-*.test.js`.
 
+## Control de inventario de productos
+
+La apertura de un producto o color queda bloqueada después de su creación, también
+para administradores. Editar el catálogo o el mínimo de alerta no cambia existencias.
+El servidor rechaza cambios directos de stock y apertura; no basta con modificar el
+formulario o llamar a la API. Un color con stock no puede retirarse y un producto
+con existencias o movimientos de inventario no puede eliminarse.
+
+La aplicación está orientada a fabricación: las entradas por compra de productos
+están desactivadas en la interfaz y en la API, incluso para administradores.
+Las compras de materia prima siguen en **Materiales**. El saldo se compone de
+inventario inicial más producción terminada menos salidas y sus devoluciones.
+
+La apertura se hace **por producto**, desde el botón **Apertura** del listado o
+del detalle. En **Nuevo producto**, activa **Apertura** para que, al guardarlo,
+se abra la hoja de colores y cantidades. Puedes agregar filas, elegir los colores
+del catálogo y escribir sus cantidades sin vincular antes esos colores al producto.
+**Agregar fila** incorpora otro color; Tab permite recorrer las celdas. El total
+y la confirmación permiten revisar el conteo antes de registrarlo.
+
+El administrador delega esta tarea desde **Usuarios > Permisos > Productos >
+Apertura de inventario**. Este permiso es independiente de crear o editar productos,
+y se valida en el servidor. Las cuentas antiguas con acceso amplio no lo reciben
+automáticamente. No concede permisos para editar el catálogo de colores.
+
+Cada producto admite una sola apertura, con todos sus colores en el mismo registro,
+motivo, responsable y fecha. Incluye solo unidades terminadas que ya existen; los
+productos en fabricación se completan desde Producción. La apertura no crea órdenes
+ni nómina. Incluso una apertura en cero queda cerrada para ese producto. Las unidades
+posteriores entran desde producción. Otra referencia nueva dispone de su propia
+apertura: ya no se usa el cierre global de la versión anterior.
+
+Las referencias con existencias, apertura o historial previo se conservan y no
+permiten añadir otra apertura. No se ajustan automáticamente saldos existentes.
+Un lote con un color inválido se rechaza completo y los reintentos no duplican
+cantidades. Los registros previos y cierres globales se conservan como historial,
+sin impedir la apertura de nuevas referencias.
+
+**Productos > Movimientos** muestra apertura, producción y los movimientos
+históricos con color, cantidad, motivo y responsable disponibles en auditoría.
+No se reconstruyen responsables que no existían. Producción, ventas y anulaciones
+conservan su flujo habitual.
+
+Validación: `node --test backend/inventario-productos-api.test.js backend/inventario-inicial-api.test.js`.
+
 ## Validación de nómina
+
+### Presentación de los módulos
+
+Ventas y Pedidos usan formularios con encabezado y acciones fijas, total visible
+y filas de producto adaptadas al celular. Clientes, Empleados, Materiales,
+Colores, Préstamos, Gestión de trabajo, historiales, Reportes, Costos y
+Configuración comparten encabezados, iconos y tablas responsivas. Las acciones
+secundarias se encuentran en **Más acciones**; las tablas técnicas que requieren
+columnas conjuntas conservan desplazamiento horizontal.
+
+El inicio muestra **Seguimiento del negocio** con órdenes pendientes, colores
+con stock por debajo del mínimo y cartera pendiente de todos los periodos,
+según los permisos de quien inicia sesión. El portal mayorista administrativo
+y la pantalla de acceso mantienen la misma identidad visual.
+
+### Pago y producción
+
+**Fabricación — avances y materiales por tandas:** las órdenes nuevas guardan su
+propio plan de procesos, receta por color y tarifas. Cada proceso distingue unidades
+recibidas, buenas, rechazadas y pendientes. Puedes asignar el siguiente proceso con
+las buenas disponibles del anterior, recibir otra tanda y registrar varios partes.
+Las cantidades son acumulativas y los reintentos no duplican los movimientos.
+
+Asignar un proceso no descuenta material. **Aprobar entrega** presenta las
+cantidades calculadas por receta y unidades recibidas, descontando las entregas
+anteriores y el saldo de taller. Las cantidades no se editan. La aprobación retira
+de almacén todos los materiales necesarios; si falta uno, no se descuenta ninguno.
+Repetir una aprobación no duplica la entrega. Al recibir otra tanda, solo se propone
+el material adicional que corresponde. **Registrar avance**
+consume lo estimado por receta sobre las unidades buenas y rechazadas de la tanda,
+o las cantidades reales indicadas por el usuario. **Consumo adicional** registra
+uso fuera del parte y **Devolver sobrante** retorna material no consumido al almacén.
+No se permite consumir ni devolver más de lo entregado, ni entregar más de lo
+disponible en almacén. Los costos conservan los valores de las entregas al taller.
+
+**Recibir terminados** incorpora al inventario únicamente las unidades buenas del
+último proceso que aún no fueron recibidas, sin cerrar el lote. Cada recepción genera
+sus folios. El cierre exige procesar todas las unidades, recibir las buenas finales
+y consumir o devolver el material sobrante. El panel incluye recepciones parciales;
+su indicador de costos corresponde a órdenes cerradas.
+
+En **Usuarios > Permisos > Gestión de Producción**, **Materiales de taller** permite
+entregas, consumos adicionales y devoluciones. **Recibir terminados** permite ingresar
+producto terminado al stock. Los partes de avance requieren Editar y asignar un
+proceso requiere Crear. Las cuentas anteriores no reciben los dos permisos nuevos
+automáticamente; el administrador los puede delegar.
+
+Las órdenes terminadas o canceladas quedan bloqueadas. Solo el administrador
+puede **Reabrir con motivo**. La reapertura revierte lo incorporado al stock si
+hay existencias suficientes y no hay ventas posteriores del mismo producto/color.
+Las etiquetas y recepciones anteriores quedan anuladas y se generan nuevos folios
+con las siguientes recepciones. No se borran procesos con sus consumos; se conserva la auditoría de
+cantidades, responsables y estados. La cantidad planificada queda fija al iniciar
+los procesos. Para producir más unidades se crea otra orden.
+
+Las órdenes anteriores conservan sus cantidades y se identifican con plan
+**migrado**: se fija el catálogo/tarifa disponible al actualizar, sin reconstruir
+precios, recetas ni entradas que nunca se guardaron. Las inconsistencias antiguas
+no se corrigen automáticamente y pueden bloquear un cierre hasta su revisión.
+Los pagos y trabajos de nómina siguen separados: fabricación no genera ni modifica
+nóminas. La conexión con nómina queda para una actualización posterior. Las órdenes
+creadas antes de los avances parciales conservan su flujo clásico, sin trasladar ni
+volver a descontar materiales históricos; el nuevo flujo se usa en órdenes nuevas.
+
+Las órdenes nuevas permiten **Por definir durante la fabricación**. Al crearlas,
+selecciona **Distribuir colores desde** (por ejemplo, Vinilo). Corte, armado y
+masilla trabajan el lote común. Al llegar al acabado, **Distribuir colores** abre
+filas de color y cantidad: un lote de 30 puede repartirse en 10 blancos y 20 negros.
+El botón, las cantidades por color y el historial de distribución aparecen dentro
+del proceso elegido, en su lugar en la secuencia; no hay un cuadro adicional al
+inicio del seguimiento. El botón se habilita cuando hay unidades buenas disponibles.
+Se puede distribuir por tandas; solo se asignan unidades buenas disponibles de la
+etapa anterior, sin duplicarlas. Cada distribución conserva usuario, fecha y motivo,
+y requiere el permiso Editar de Gestión de Producción.
+El selector ofrece todos los colores activos del catálogo **Colores**, aunque aún
+no estén vinculados al producto. Al guardar, se vinculan los colores elegidos con
+existencias en cero; el stock solo aumenta al recibir los productos terminados.
+La columna **Proceso actual** muestra la etapa más avanzada con unidades por
+recibir o procesar, y debajo conserva los pendientes de etapas anteriores. Por
+ejemplo, 18 unidades listas para vinilo y 2 pendientes en corte se muestran por
+separado; avanzar una tanda no termina automáticamente el resto del lote.
+En **Nueva orden**, la tabla de materiales calcula receta × cantidad aun con el
+color por definir. Muestra necesidades, stock y faltantes de materiales comunes;
+las familias dependientes del acabado muestran su consumo estimado y quedan
+pendientes de comprobar por color. Esta consulta no descuenta existencias.
+En el seguimiento del lote, **Materiales** se despliega por proceso, con búsqueda
+cuando hay más de ocho materiales y una lista de altura limitada. El resumen
+mantiene visibles las entregas pendientes y los saldos en taller. **Costo real de
+la orden** muestra el total acumulado y permite abrir materiales, mano de obra,
+costo por unidad, estimado y valor de venta. Hasta cerrar el lote, los valores por
+unidad y la ganancia son provisionales; si no hay unidades terminadas, quedan
+pendientes. La entrega de materiales al taller no se cuenta como consumo.
+
+Cada avance incluye **Control de entrega de piezas**, una tabla con las piezas
+configuradas en el proceso del producto, cantidad por unidad, cantidad esperada
+para las unidades buenas de la tanda y casilla **Entrega completa**. Las casillas
+se reinician al cambiar la cantidad de la tanda; no se arrastran a otra entrega.
+Se guardan las filas completas y pendientes con el usuario y la fecha del avance.
+Las filas sin marcar quedan pendientes de verificar y se advierten antes de guardar;
+esta lista no descuenta materiales ni modifica nómina. El historial se consulta en
+**Partes de avance**. Las órdenes nuevas conservan la lista guardada en su plan;
+las tareas anteriores incorporan la lista disponible al actualizar, identificada
+como tal, sin inventar verificaciones en avances antiguos.
+Los procesos sin unidades pendientes de recibir o trabajar se pliegan
+automáticamente y muestran **Terminado** en verde. Se pueden abrir para consultar
+materiales, piezas e historial. Un saldo de taller pendiente sigue visible en el
+resumen; si llegan más unidades del proceso anterior, la ficha vuelve a abrirse.
+
+Desde el proceso elegido, cada color tiene sus propios avances, materiales y
+recepciones. Las recetas por familia/color se resuelven al distribuir y se conservan
+para ese color. El trabajo y consumo comunes se cuentan una sola vez. Los folios y
+el inventario terminado corresponden al color recibido. El cierre exige distribuir
+todas las unidades buenas; la reapertura revierte las recepciones de cada color.
+Las órdenes que ya tenían un color fijado conservan su funcionamiento.
+
+Validación: `node --test backend/produccion-control-api.test.js backend/produccion-avances-api.test.js backend/produccion-colores-api.test.js` y las pruebas de
+nómina existentes.
+
+La pantalla de pago organiza empleado, trabajos y préstamos en secciones. Extras,
+descuentos por trabajo y comentarios se despliegan cuando se necesitan. El resumen
+del pago permanece al lado en escritorio y en una barra inferior en pantallas
+pequeñas, con el desglose desplegable. Los trabajos se muestran como fichas en
+celular. La vista previa PDF no registra pagos; pagar conserva su confirmación.
+
+**Gestión de producción** permite buscar por orden, producto o color, combinar los
+filtros de producto/estado con **Solo atrasadas** y alternar Tabla/Tablero. Las
+acciones secundarias de la tabla están en el menú de cada orden. **Panel de
+producción** mantiene los indicadores y gráficos, con el mismo estilo visual y
+conteo animado. Estos cambios no alteran tarifas, cálculos ni reglas de fabricación.
 
 El servidor recalcula los importes con las tarifas vigentes del catálogo y rechaza
 pagos con datos desactualizados, descuentos mayores al saldo o tareas que ya están
@@ -546,6 +736,24 @@ y capturas descritas abajo y usan una base temporal aislada.
 ### Diseño libre
 
 En **Cortes y planos > Diseño libre** puedes crear un mueble pieza por pieza.
+Desde un proyecto vacío, **Crear mueble en 3D** abre un inicio por medidas:
+ancho, alto, fondo, espesor y cantidad de entrepaños. **Crear estructura 3D**
+coloca dos laterales, piso, techo y entrepaños equidistantes; permite incluir
+una trasera del mismo espesor dentro del fondo exterior indicado. Esta base
+es un módulo abierto, sin puertas ni cajones. Cada tablero queda independiente
+y la creación completa se puede deshacer en un solo paso.
+
+Pulsa una cota sobre el dibujo para cambiar ancho, largo o espesor y elige
+**Aplicar medida**. La edición actualiza la pieza y sus unidades de la misma
+referencia; no recoloca los otros tableros automáticamente. En **Colocar pieza**,
+elige mover o crear una copia, indica la distancia en cm y pulsa izquierda,
+derecha, arriba, abajo, delante o atrás. Al copiar, la distancia es el espacio
+entre bordes, considerando la orientación y el giro de la pieza; 0 cm deja
+ambas piezas juntas. Las coordenadas siguen disponibles en
+**Posición exacta (opcional)**. Pruebas de geometría y del recorrido completo:
+`node --test backend/diseno-rapido.test.js` y
+`node --test tests/diseno-rapido-ui.test.mjs`.
+
 **Nuevo tablero** permite indicar nombre, ancho y largo en cm, espesor en mm,
 orientación y posición X/Y/Z de su esquina en mm. Usa paneles rectangulares y
 giros ortogonales de 90° alrededor de X, Y o Z; los giros conservan el centro

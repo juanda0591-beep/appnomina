@@ -48,6 +48,10 @@
 .corte-metrics span { display: block; font-size: 11px; color: #6e7e85; margin-bottom: 5px; }
 .corte-metrics strong { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .corte-despiece { padding: 18px 0; }
+.corte-inicio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; margin-top: 14px; border: 1px solid #bcd9d5; border-radius: 8px; background: #eff8f6; }
+.corte-inicio > div { flex: 1 1 280px; }
+.corte-inicio h3 { font-size: 18px; margin: 0 0 8px; }
+.corte-inicio p { max-width: 620px; margin: 0; font-size: 14px; line-height: 1.6; color: #526c75; }
 .manual-piezas { padding: 14px 0; }
 .manual-detalle { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin: 14px 0; }
 .manual-plano { margin: 0; border: 1px solid #d4dfe2; border-radius: 5px; background: #fff; }

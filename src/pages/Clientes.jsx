@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog, ActionIcon } from '../components/erpUI.jsx'
 import { useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -95,7 +96,7 @@ export default function Clientes() {
   if (cargando) {
     return (
       <div>
-        <h2>👥 Clientes</h2>
+        <PageHeader title="Clientes" section="COMERCIAL" description="Administra los datos de contacto, anticipos y saldos de tus clientes." />
         <div className="banner">Cargando clientes...</div>
       </div>
     )
@@ -197,16 +198,16 @@ export default function Clientes() {
   const transacciones = historialCliente ? transaccionesDe(historialCliente.id) : []
 
   return (
-    <div>
-      <h2>🧑‍🤝‍🧑 Clientes</h2>
-
-      {puedeCrear && (
+    <div className="module-shell module-clientes">
+      <PageHeader title="Clientes" section="COMERCIAL" description="Administra los datos de contacto, anticipos y saldos de tus clientes." actions={puedeCrear && (
         <div className="form-actions">
           <button type="button" className="btn-primary" onClick={() => { resetForm(); setFormAbierto(true) }}>
             + Nuevo cliente
           </button>
         </div>
-      )}
+      )} />
+
+
 
       <div className="card">
         <h3>Directorio ({clientes.length})</h3>
@@ -215,7 +216,7 @@ export default function Clientes() {
             type="search"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="🔎 Buscar por nombre, cédula, correo, municipio o teléfono…"
+            placeholder="Buscar por nombre, cédula, correo, municipio o teléfono…"
             style={{ marginBottom: 12 }}
           />
         )}
@@ -230,7 +231,7 @@ export default function Clientes() {
 
         {clientesFiltrados.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Nombre</th>
@@ -263,25 +264,23 @@ export default function Clientes() {
                         : <span className="muted">—</span>}
                     </td>
                     <td className="num">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                      <RowActions className="actions" style={{ justifyContent: 'flex-end' }}>
                         <button className="btn-secondary btn-sm" onClick={() => abrirAnticipos(c)}>
-                          💵 Anticipos
-                        </button>
+                          <ActionIcon name="money" /> Anticipos</button>
                         <button className="btn-secondary btn-sm" onClick={() => setHistorialCliente(c)}>
-                          📋 Historial
-                        </button>
+                          <ActionIcon name="list" /> Historial</button>
                         {puedeEditar && (
                           <button className="btn-secondary btn-sm" onClick={() => startEdit(c)}>Editar</button>
                         )}
                         {puedeEliminar && (
                           <button className="btn-danger btn-sm" onClick={() => handleEliminar(c)}>Eliminar</button>
                         )}
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
       </div>
@@ -290,50 +289,52 @@ export default function Clientes() {
       {formAbierto && (puedeCrear || (editId && puedeEditar)) && (
         <>
           <div className="overlay" onClick={resetForm} />
-          <form className="modal" onSubmit={handleSubmit}>
-            <h3>{editId ? 'Editar cliente' : 'Nuevo cliente'}</h3>
+          <FormDialog className="" title={<>{editId ? 'Editar cliente' : 'Nuevo cliente'}</>} onClose={resetForm} onSubmit={handleSubmit}>
+<div className="module-dialog-body">
+
             <div className="row">
               <div style={{ flex: 1 }}>
-                <label>Nombre</label>
-                <input value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Juan" autoFocus />
+                <label htmlFor="field-clientes-3">Nombre</label>
+                <input id="field-clientes-3" value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Juan" autoFocus />
               </div>
               <div style={{ flex: 1 }}>
-                <label>Apellidos</label>
-                <input value={form.apellidos} onChange={(e) => setField('apellidos', e.target.value)} placeholder="Ej: Pérez" />
+                <label htmlFor="field-clientes-4">Apellidos</label>
+                <input id="field-clientes-4" value={form.apellidos} onChange={(e) => setField('apellidos', e.target.value)} placeholder="Ej: Pérez" />
               </div>
             </div>
             <div className="row">
               <div style={{ flex: 1 }}>
-                <label>Cédula / NIT</label>
-                <input value={form.cedula} onChange={(e) => setField('cedula', e.target.value)} placeholder="Ej: 1094..." />
+                <label htmlFor="field-clientes-5">Cédula / NIT</label>
+                <input id="field-clientes-5" value={form.cedula} onChange={(e) => setField('cedula', e.target.value)} placeholder="Ej: 1094..." />
               </div>
               <div style={{ flex: 1 }}>
-                <label>Teléfono celular</label>
-                <input value={form.telefono} onChange={(e) => setField('telefono', e.target.value)} placeholder="Ej: 3001234567" />
+                <label htmlFor="field-clientes-6">Teléfono celular</label>
+                <input id="field-clientes-6" value={form.telefono} onChange={(e) => setField('telefono', e.target.value)} placeholder="Ej: 3001234567" />
               </div>
             </div>
-            <label>Correo</label>
-            <input type="email" value={form.correo} onChange={(e) => setField('correo', e.target.value)} placeholder="Ej: cliente@correo.com" />
+            <label htmlFor="field-clientes-1">Correo</label>
+            <input id="field-clientes-1" type="email" value={form.correo} onChange={(e) => setField('correo', e.target.value)} placeholder="Ej: cliente@correo.com" />
             <div className="row">
               <div style={{ flex: 2 }}>
-                <label>Dirección</label>
-                <input value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Ej: Calle 1 # 2-3" />
+                <label htmlFor="field-clientes-7">Dirección</label>
+                <input id="field-clientes-7" value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Ej: Calle 1 # 2-3" />
               </div>
               <div style={{ flex: 1 }}>
-                <label>Municipio</label>
-                <input value={form.municipio} onChange={(e) => setField('municipio', e.target.value)} placeholder="Ej: Yumbo" />
+                <label htmlFor="field-clientes-8">Municipio</label>
+                <input id="field-clientes-8" value={form.municipio} onChange={(e) => setField('municipio', e.target.value)} placeholder="Ej: Yumbo" />
               </div>
             </div>
-            <label>Tipo</label>
-            <select value={form.tipo} onChange={(e) => setField('tipo', e.target.value)}>
+            <label htmlFor="field-clientes-2">Tipo</label>
+            <select id="field-clientes-2" value={form.tipo} onChange={(e) => setField('tipo', e.target.value)}>
               <option value="cliente">Cliente</option>
               <option value="proveedor">Proveedor</option>
             </select>
-            <div className="form-actions">
+            </div>
+<div className="module-dialog-footer"><div className="form-actions">
               <button type="submit" className="btn-primary">{editId ? 'Guardar cambios' : 'Agregar cliente'}</button>
               <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-            </div>
-          </form>
+            </div></div>
+</FormDialog>
         </>
       )}
 
@@ -362,19 +363,19 @@ export default function Clientes() {
 
             {/* Formulario de abono en línea (dentro del mismo modal) */}
             {antFormAbierto && (
-              <form onSubmit={handleSubmitAnticipo} className="card" style={{ background: '#f8fafc', marginTop: 12 }}>
+              <form onSubmit={handleSubmitAnticipo} className="card" style={{ background: 'var(--theme-bg-f8fafc, #f8fafc)', marginTop: 12 }}>
                 <div className="row">
                   <div style={{ flex: 1 }}>
-                    <label>Monto</label>
-                    <input type="number" min="0" step="any" value={antForm.monto} onChange={(e) => setAntField('monto', e.target.value)} placeholder="0" autoFocus />
+                    <label htmlFor="field-clientes-10">Monto</label>
+                    <input id="field-clientes-10" type="number" min="0" step="any" value={antForm.monto} onChange={(e) => setAntField('monto', e.target.value)} placeholder="0" autoFocus />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <label>Fecha</label>
-                    <input type="date" value={antForm.fecha} onChange={(e) => setAntField('fecha', e.target.value)} />
+                    <label htmlFor="field-clientes-11">Fecha</label>
+                    <input id="field-clientes-11" type="date" value={antForm.fecha} onChange={(e) => setAntField('fecha', e.target.value)} />
                   </div>
                 </div>
-                <label>Descripción (opcional)</label>
-                <input value={antForm.descripcion} onChange={(e) => setAntField('descripcion', e.target.value)} placeholder="Ej: abono pedido armario" />
+                <label htmlFor="field-clientes-9">Descripción (opcional)</label>
+                <input id="field-clientes-9" value={antForm.descripcion} onChange={(e) => setAntField('descripcion', e.target.value)} placeholder="Ej: abono pedido armario" />
                 <div className="form-actions">
                   <button type="submit" className="btn-primary" disabled={guardandoAnt}>
                     {guardandoAnt ? 'Guardando…' : 'Registrar abono'}
@@ -391,7 +392,7 @@ export default function Clientes() {
             )}
             {anticipos.length > 0 && (
               <div className="table-wrap" style={{ marginTop: 12 }}>
-                <table className="table compact">
+                <ResponsiveTable className="table compact">
                   <thead>
                     <tr>
                       <th>Fecha</th>
@@ -422,7 +423,7 @@ export default function Clientes() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </ResponsiveTable>
               </div>
             )}
 
@@ -448,7 +449,7 @@ export default function Clientes() {
             )}
             {transacciones.length > 0 && (
               <div className="table-wrap">
-                <table className="table compact">
+                <ResponsiveTable className="table compact">
                   <thead>
                     <tr>
                       <th>Fecha</th>
@@ -477,7 +478,7 @@ export default function Clientes() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </ResponsiveTable>
               </div>
             )}
 

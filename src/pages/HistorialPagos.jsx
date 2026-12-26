@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions } from '../components/erpUI.jsx'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useLocalData, http } from '../hooks/useLocalData.js'
@@ -94,15 +95,15 @@ export default function HistorialPagos() {
   if (cargandoClientes) {
     return (
       <div>
-        <h2>💳 Historial de Pagos</h2>
+        <PageHeader title="Historial de pagos" section="COMERCIAL" description="Consulta los abonos recibidos por cliente y periodo." />
         <div className="banner">Cargando...</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>💳 Historial de Pagos</h2>
+    <div className="module-shell module-historialpagos">
+      <PageHeader title="Historial de pagos" section="COMERCIAL" description="Consulta los abonos recibidos por cliente y periodo." />
       {errorClientes && <div className="banner error">{errorClientes}</div>}
 
       {/* Filtros */}
@@ -166,14 +167,14 @@ export default function HistorialPagos() {
       ) : (
         <>
           {/* Resumen */}
-          <div className="banner" style={{ marginBottom: '1rem', backgroundColor: '#dbeafe' }}>
+          <div className="banner" style={{ marginBottom: '1rem', backgroundColor: 'var(--theme-bg-dbeafe, #dbeafe)' }}>
             <strong>Total de pagos:</strong> {paginacion?.total || 0} registros |{' '}
             <strong> Total abonado:</strong> {formatCOP(totalAbonado)}
           </div>
 
           {/* Tabla */}
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Fecha</th>
@@ -188,21 +189,21 @@ export default function HistorialPagos() {
                   <tr key={pago.id}>
                     <td>{formatFecha(pago.fecha)}</td>
                     <td>
-                      <Link to={`/ventas?ventaId=${pago.venta_id}`} style={{ color: '#2563eb' }}>
+                      <Link to={`/ventas?ventaId=${pago.venta_id}`} style={{ color: 'var(--theme-fg-2563eb, #2563eb)' }}>
                         {pago.venta_codigo || `#${pago.venta_id}`}
                       </Link>
                     </td>
-                    <td style={{ fontWeight: 'bold', color: '#059669' }}>
+                    <td style={{ fontWeight: 'bold', color: 'var(--theme-fg-059669, #059669)' }}>
                       {formatCOP(pago.monto)}
                     </td>
                     <td>{formatCOP(pago.venta_total)}</td>
-                    <td style={{ fontSize: '0.875rem', color: '#64748b' }}>
+                    <td style={{ fontSize: '0.875rem', color: 'var(--theme-fg-64748b, #64748b)' }}>
                       {pago.comentario || '-'}
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
 
           {/* Paginación */}

@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, ActionIcon } from '../components/erpUI.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -267,12 +268,8 @@ export default function Costos() {
     .filter((d) => d.valor > 0)
 
   return (
-    <div>
-      <h2>💲 Costos y rentabilidad de productos</h2>
-      <p className="muted">
-        Carga los costos de un producto, define el precio de venta y revisa la ganancia,
-        el margen y los escenarios de descuento por volumen.
-      </p>
+    <div className="module-shell module-costos">
+      <PageHeader title="Costos y rentabilidad" section="FINANZAS" description="Calcula materiales, mano de obra y márgenes para definir tus precios." />
 
       {msg && <div className={`banner ${msg.tipo === 'error' ? 'error' : ''}`}>{msg.texto}</div>}
 
@@ -295,12 +292,12 @@ export default function Costos() {
                 <strong>{c.nombre}</strong>{' '}
                 {c.id === id && <span className="chip ok">abierto</span>}
               </div>
-              <div className="actions">
+              <RowActions className="actions">
                 <button className="btn-secondary" onClick={() => abrir(c)}>Abrir</button>
                 {puedeEliminar && (
                   <button className="btn-danger" onClick={() => eliminar(c)}>Eliminar</button>
                 )}
-              </div>
+              </RowActions>
             </div>
           ))
         )}
@@ -310,16 +307,16 @@ export default function Costos() {
       <div className="card">
         <div className="row">
           <div style={{ flex: 2 }}>
-            <label>Nombre del producto / costeo</label>
-            <input
+            <label htmlFor="field-costos-1">Nombre del producto / costeo</label>
+            <input id="field-costos-1"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Ej: Camiseta estampada talla M"
             />
           </div>
           <div style={{ flex: 1 }}>
-            <label>Producto vinculado (opcional)</label>
-            <select value={productoId} onChange={(e) => seleccionarProducto(e.target.value)}>
+            <label htmlFor="field-costos-2">Producto vinculado (opcional)</label>
+            <select id="field-costos-2" value={productoId} onChange={(e) => seleccionarProducto(e.target.value)}>
               <option value="">— Sin vincular —</option>
               {productos.map((p) => (
                 <option key={p.id} value={p.id}>{p.nombre}</option>
@@ -337,7 +334,7 @@ export default function Costos() {
       <div className="card">
         <h3>Materiales (por unidad)</h3>
         <div className="table-wrap">
-          <table className="table">
+          <ResponsiveTable className="table">
             <thead>
               <tr>
                 <th style={{ width: '34%' }}>Insumo</th>
@@ -371,7 +368,7 @@ export default function Costos() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </ResponsiveTable>
         </div>
         <button className="btn-secondary" onClick={() => addEnLista('insumos', { key: uid(), nombre: '', cantidad: '', unidad: '', precioUnitario: '' })}>
           + Agregar insumo
@@ -385,7 +382,7 @@ export default function Costos() {
       <div className="card">
         <h3>Mano de obra (por unidad)</h3>
         <div className="table-wrap">
-          <table className="table">
+          <ResponsiveTable className="table">
             <thead>
               <tr>
                 <th style={{ width: '34%' }}>Concepto</th>
@@ -425,7 +422,7 @@ export default function Costos() {
                 )
               })}
             </tbody>
-          </table>
+          </ResponsiveTable>
         </div>
         <button className="btn-secondary" onClick={() => addEnLista('manoObra', { key: uid(), nombre: '', tipo: 'hora', horas: '', valor: '' })}>
           + Agregar mano de obra
@@ -443,12 +440,12 @@ export default function Costos() {
         </p>
         <div className="row">
           <div style={{ flex: 1 }}>
-            <label>Unidades producidas en el periodo</label>
-            <input type="number" min="0" step="any" value={datos.unidadesPeriodo ?? ''} onChange={(e) => setCampo('unidadesPeriodo', e.target.value)} placeholder="Ej: 100" />
+            <label htmlFor="field-costos-3">Unidades producidas en el periodo</label>
+            <input id="field-costos-3" type="number" min="0" step="any" value={datos.unidadesPeriodo ?? ''} onChange={(e) => setCampo('unidadesPeriodo', e.target.value)} placeholder="Ej: 100" />
           </div>
         </div>
         <div className="table-wrap" style={{ marginTop: 12 }}>
-          <table className="table">
+          <ResponsiveTable className="table">
             <thead>
               <tr>
                 <th style={{ width: '50%' }}>Concepto</th>
@@ -478,15 +475,15 @@ export default function Costos() {
                 )
               })}
             </tbody>
-          </table>
+          </ResponsiveTable>
         </div>
         <button className="btn-secondary" onClick={() => addEnLista('indirectos', { key: uid(), nombre: '', montoPeriodo: '' })}>
           + Agregar indirecto
         </button>
         <div className="row" style={{ marginTop: 12 }}>
           <div style={{ flex: 1 }}>
-            <label>Imprevistos (% sobre el subtotal)</label>
-            <input type="number" min="0" step="any" value={datos.imprevistoPct ?? ''} onChange={(e) => setCampo('imprevistoPct', e.target.value)} placeholder="Ej: 5" />
+            <label htmlFor="field-costos-4">Imprevistos (% sobre el subtotal)</label>
+            <input id="field-costos-4" type="number" min="0" step="any" value={datos.imprevistoPct ?? ''} onChange={(e) => setCampo('imprevistoPct', e.target.value)} placeholder="Ej: 5" />
           </div>
         </div>
         <div className="totals-row" style={{ marginTop: 12 }}>
@@ -500,12 +497,12 @@ export default function Costos() {
         <h3>Precio de venta y rentabilidad</h3>
         <div className="row">
           <div style={{ flex: 1 }}>
-            <label>Precio de venta (por unidad)</label>
-            <input type="number" min="0" step="any" value={datos.precioVenta ?? ''} onChange={(e) => setCampo('precioVenta', e.target.value)} placeholder="0" />
+            <label htmlFor="field-costos-5">Precio de venta (por unidad)</label>
+            <input id="field-costos-5" type="number" min="0" step="any" value={datos.precioVenta ?? ''} onChange={(e) => setCampo('precioVenta', e.target.value)} placeholder="0" />
           </div>
           <div style={{ flex: 1 }}>
-            <label>Margen mínimo aceptable (%)</label>
-            <input type="number" min="0" step="any" value={datos.margenMinimo ?? ''} onChange={(e) => setCampo('margenMinimo', e.target.value)} placeholder="Ej: 15" />
+            <label htmlFor="field-costos-6">Margen mínimo aceptable (%)</label>
+            <input id="field-costos-6" type="number" min="0" step="any" value={datos.margenMinimo ?? ''} onChange={(e) => setCampo('margenMinimo', e.target.value)} placeholder="Ej: 15" />
           </div>
         </div>
         <div className="cards-grid" style={{ marginTop: 12 }}>
@@ -546,7 +543,7 @@ export default function Costos() {
           la original (sin descuento): <strong>{formatCOP(r.gananciaUnit)}</strong> por unidad.
         </p>
         <div className="table-wrap">
-          <table className="table">
+          <ResponsiveTable className="table">
             <thead>
               <tr>
                 <th className="num">Desde</th>
@@ -590,7 +587,7 @@ export default function Costos() {
                 )
               })}
             </tbody>
-          </table>
+          </ResponsiveTable>
         </div>
         <button className="btn-secondary" onClick={() => addEnLista('tramos', { key: uid(), min: '', max: '', descuentoPct: '', cantidadRef: '' })}>
           + Agregar tramo
@@ -606,7 +603,7 @@ export default function Costos() {
       <div className="card">
         <h3>Resumen del costo unitario</h3>
         <div className="table-wrap">
-          <table className="table">
+          <ResponsiveTable className="table">
             <thead>
               <tr>
                 <th>Categoría</th>
@@ -633,7 +630,7 @@ export default function Costos() {
                 <td className="num"><strong>100%</strong></td>
               </tr>
             </tfoot>
-          </table>
+          </ResponsiveTable>
         </div>
         <div style={{ marginTop: 16 }}>
           <PieChart datos={pieData} />
@@ -650,8 +647,8 @@ export default function Costos() {
           )}
           {puedeExportar && (
             <>
-              <button className="btn-secondary" onClick={exportarPdf}>📄 Exportar PDF</button>
-              <button className="btn-secondary" onClick={exportarCsv}>📊 Exportar CSV</button>
+              <button className="btn-secondary" onClick={exportarPdf}><ActionIcon name="pdf" /> Exportar PDF</button>
+              <button className="btn-secondary" onClick={exportarCsv}><ActionIcon name="chart" /> Exportar CSV</button>
             </>
           )}
         </div>

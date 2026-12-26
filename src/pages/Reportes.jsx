@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, ActionIcon } from '../components/erpUI.jsx'
 import { Fragment, useMemo, useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -43,9 +44,9 @@ export default function Reportes() {
   // proceso) vs terminadas (último), merma total y materiales consumidos.
   const analizarOrden = (orden) => {
     const tareas = [...(orden.tareas || [])].sort((a, b) => (a.creado || '').localeCompare(b.creado || ''))
-    const iniciados = tareas.length ? Number(tareas[0].cantidad) || 0 : 0
-    const finales = tareas.length ? Number(tareas[tareas.length - 1].cantidad) || 0 : 0
-    const merma = Math.max(0, iniciados - finales)
+    const iniciados = orden.seguimientoVersion === 2 ? tareas.filter((t) => t.procesoNombre === orden.procesosPlan?.[0]?.nombre).reduce((n, t) => n + t.cantidadEntrada, 0) : tareas.length ? Number(tareas[0].cantidadEntrada ?? tareas[0].cantidad) || 0 : 0
+    const finales = orden.seguimientoVersion === 2 ? orden.stockAbastecido : tareas.length ? Number(tareas[tareas.length - 1].cantidad) || 0 : 0
+    const merma = orden.seguimientoVersion === 2 ? tareas.reduce((s, t) => s + (t.cantidadRechazada || 0), 0) : Math.max(0, iniciados - finales)
     // Consolida materiales consumidos por todos los procesos de la orden
     const matMap = {}
     for (const t of tareas) {
@@ -78,7 +79,7 @@ export default function Reportes() {
     for (const o of fabricacion) {
       if (o.estado === 'terminada') t.terminadas += 1
       t.iniciados += o.analisis.iniciados
-      t.completados += o.estado === 'terminada' ? o.analisis.finales : 0
+      t.completados += o.seguimientoVersion === 2 || o.seguimientoVersion === 2 || o.estado === 'terminada' ? o.analisis.finales : 0
       t.merma += o.analisis.merma
       t.costoMateriales += o.analisis.costoMateriales
     }
@@ -156,7 +157,7 @@ export default function Reportes() {
     for (const o of fabricacion) {
       filas.push([
         `#${o.id}`, (o.creado || '').slice(0, 10), o.productoNombre || '', ESTADO_ORDEN[o.estado] || o.estado,
-        o.analisis.iniciados, o.estado === 'terminada' ? o.analisis.finales : 0, o.analisis.merma, o.analisis.costoMateriales,
+        o.analisis.iniciados, o.seguimientoVersion === 2 || o.estado === 'terminada' ? o.analisis.finales : 0, o.analisis.merma, o.analisis.costoMateriales,
       ])
     }
     filas.push(['TOTALES', '', '', '', fabTotales.iniciados, fabTotales.completados, fabTotales.merma, fabTotales.costoMateriales])
@@ -172,7 +173,7 @@ export default function Reportes() {
     if (!telefono) return
 
     const lineas = fabricacion
-      .map((o) => `• #${o.id} ${o.productoNombre}: ${ESTADO_ORDEN[o.estado] || o.estado}, inició ${o.analisis.iniciados}, terminó ${o.estado === 'terminada' ? o.analisis.finales : 0}${o.analisis.merma > 0 ? `, merma ${o.analisis.merma}` : ''}`)
+      .map((o) => `• #${o.id} ${o.productoNombre}: ${ESTADO_ORDEN[o.estado] || o.estado}, inició ${o.analisis.iniciados}, terminó ${o.seguimientoVersion === 2 || o.estado === 'terminada' ? o.analisis.finales : 0}${o.analisis.merma > 0 ? `, merma ${o.analisis.merma}` : ''}`)
       .join('\n')
 
     const mensaje =
@@ -197,18 +198,18 @@ export default function Reportes() {
   }
 
   return (
-    <div>
-      <h2>📊 Reportes por rango de fechas</h2>
+    <div className="module-shell module-reportes">
+      <PageHeader title="Reportes" section="ANÁLISIS DEL NEGOCIO" description="Consulta fabricación, ventas, materiales y nómina en el periodo que necesites." />
 
       <div className="card">
         <div className="row">
           <div style={{ flex: 1 }}>
-            <label>Desde</label>
-            <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+            <label htmlFor="field-reportes-1">Desde</label>
+            <input id="field-reportes-1" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
           </div>
           <div style={{ flex: 1 }}>
-            <label>Hasta</label>
-            <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+            <label htmlFor="field-reportes-2">Hasta</label>
+            <input id="field-reportes-2" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </div>
           <button className="btn-primary" onClick={consultar} disabled={cargando}>
             {cargando ? 'Consultando…' : 'Generar reporte'}
@@ -225,29 +226,28 @@ export default function Reportes() {
       {/* ===== Fabricación (órdenes de producción) ===== */}
       <div className="card">
         <div className="card-head">
-          <h3>🏭 Fabricación (órdenes de producción)</h3>
+          <h3>Fabricación (órdenes de producción)</h3>
           {fabricacion.length > 0 && puedeExportar && (
-            <div className="actions">
+            <RowActions className="actions">
               <button
                 className="btn-secondary"
                 onClick={() => generarPdfFabricacion({ empresa, desde, hasta, ordenes: fabricacion, totales: fabTotales })}
               >
-                📄 PDF
-              </button>
-              <button className="btn-secondary" onClick={exportarFabricacionExcel}>📊 Excel</button>
-              <button className="btn-secondary" onClick={enviarFabricacionWhatsApp}>📱 WhatsApp</button>
-            </div>
+                <ActionIcon name="pdf" /> PDF</button>
+              <button className="btn-secondary" onClick={exportarFabricacionExcel}><ActionIcon name="chart" /> Excel</button>
+              <button className="btn-secondary" onClick={enviarFabricacionWhatsApp}><ActionIcon name="message" /> WhatsApp</button>
+            </RowActions>
           )}
         </div>
         <p className="muted small">
           Órdenes creadas en el periodo {formatFecha(desde)} — {formatFecha(hasta)}. "Iniciadas" es la cantidad
-          del primer proceso; "completadas" la del último (solo en órdenes terminadas); la diferencia es merma.
+          recibida por el primer proceso. Las órdenes por tandas incluyen las recepciones parciales como terminadas y suman sus rechazos como merma.
         </p>
 
         <div className="row" style={{ marginBottom: 10 }}>
           <div style={{ flex: 1 }}>
-            <label className="small">Buscar producto</label>
-            <input
+            <label htmlFor="field-reportes-3" className="small">Buscar producto</label>
+            <input id="field-reportes-3"
               type="text"
               placeholder="Ej: Armario Valluno"
               value={buscarProducto}
@@ -284,7 +284,7 @@ export default function Reportes() {
             </div>
 
             <div className="table-wrap">
-              <table className="table">
+              <ResponsiveTable className="table">
                 <thead>
                   <tr>
                     <th>Orden</th>
@@ -311,7 +311,7 @@ export default function Reportes() {
                             {o.atrasada && <span className="chip danger" style={{ marginLeft: 6 }}>⚠️ Atrasada</span>}
                           </td>
                           <td className="num">{o.analisis.iniciados}</td>
-                          <td className="num">{o.estado === 'terminada' ? o.analisis.finales : '—'}</td>
+                          <td className="num">{o.seguimientoVersion === 2 || o.estado === 'terminada' ? o.analisis.finales : '—'}</td>
                           <td className="num">{o.analisis.merma > 0 ? <span className="texto-salida">-{o.analisis.merma}</span> : '—'}</td>
                           <td className="num muted small">{o.tareas.length} proceso(s)</td>
                         </tr>
@@ -320,7 +320,7 @@ export default function Reportes() {
                             <td colSpan={7}>
                               <strong className="small">Procesos</strong>
                               <div className="table-wrap">
-                                <table className="table compact">
+                                <ResponsiveTable className="table compact">
                                   <thead>
                                     <tr><th>Proceso</th><th className="num">Cantidad</th><th>Estado</th></tr>
                                   </thead>
@@ -337,13 +337,13 @@ export default function Reportes() {
                                       </tr>
                                     ))}
                                   </tbody>
-                                </table>
+                                </ResponsiveTable>
                               </div>
                               {o.analisis.materiales.length > 0 && (
                                 <>
                                   <strong className="small">Materiales usados</strong>
                                   <div className="table-wrap">
-                                    <table className="table compact">
+                                    <ResponsiveTable className="table compact">
                                       <thead>
                                         <tr><th>Material</th><th className="num">Cantidad</th><th>Unidad</th><th className="num">Costo total</th></tr>
                                       </thead>
@@ -357,7 +357,7 @@ export default function Reportes() {
                                           </tr>
                                         ))}
                                       </tbody>
-                                    </table>
+                                    </ResponsiveTable>
                                   </div>
                                 </>
                               )}
@@ -368,7 +368,7 @@ export default function Reportes() {
                     )
                   })}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
           </>
         )}
@@ -378,9 +378,9 @@ export default function Reportes() {
       {repVentas && (
         <div className="card">
           <div className="card-head">
-            <h3>🛒 Ventas por producto</h3>
+            <h3>Ventas por producto</h3>
             {repVentas.porProducto.length > 0 && puedeExportar && (
-              <button className="btn-secondary" onClick={exportarVentasExcel}>📊 Excel</button>
+              <button className="btn-secondary" onClick={exportarVentasExcel}><ActionIcon name="chart" /> Excel</button>
             )}
           </div>
           <p className="muted small">
@@ -409,7 +409,7 @@ export default function Reportes() {
                 </div>
               </div>
               <div className="table-wrap">
-                <table className="table">
+                <ResponsiveTable className="table">
                   <thead>
                     <tr>
                       <th>#</th>
@@ -443,7 +443,7 @@ export default function Reportes() {
                       <td></td>
                     </tr>
                   </tfoot>
-                </table>
+                </ResponsiveTable>
               </div>
             </>
           )}
@@ -454,21 +454,18 @@ export default function Reportes() {
       {repMateriales && (
         <div className="card">
           <div className="card-head">
-            <h3>🧱 Materiales — entradas, salidas y stock</h3>
+            <h3>Materiales — entradas, salidas y stock</h3>
             {repMateriales.materiales.length > 0 && puedeExportar && (
               <div className="actions">
                 <button
                   className="btn-secondary"
                   onClick={() => generarPdfReporteMateriales({ empresa, desde, hasta, ...repMateriales })}
                 >
-                  📄 PDF
-                </button>
+                  <ActionIcon name="pdf" /> PDF</button>
                 <button className="btn-secondary" onClick={exportarMaterialesExcel}>
-                  📊 Excel
-                </button>
+                  <ActionIcon name="chart" /> Excel</button>
                 <button className="btn-secondary" onClick={enviarMaterialesWhatsApp}>
-                  📱 WhatsApp
-                </button>
+                  <ActionIcon name="message" /> WhatsApp</button>
               </div>
             )}
           </div>
@@ -498,7 +495,7 @@ export default function Reportes() {
           )}
           {repMateriales.materiales.length > 0 && (
             <div className="table-wrap">
-              <table className="table">
+              <ResponsiveTable className="table">
                 <thead>
                   <tr>
                     <th>Material</th>
@@ -540,7 +537,7 @@ export default function Reportes() {
                           <tr>
                             <td colSpan={7}>
                               <div className="table-wrap">
-                                <table className="table compact">
+                                <ResponsiveTable className="table compact">
                                   <thead>
                                     <tr>
                                       <th>Fecha</th>
@@ -565,7 +562,7 @@ export default function Reportes() {
                                       )
                                     })}
                                   </tbody>
-                                </table>
+                                </ResponsiveTable>
                               </div>
                             </td>
                           </tr>
@@ -574,7 +571,7 @@ export default function Reportes() {
                     )
                   })}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
           )}
         </div>
@@ -606,8 +603,7 @@ export default function Reportes() {
               <h3>Resumen por empleado</h3>
               {reporte.cantidad > 0 && puedeExportar && (
                 <button className="btn-secondary" onClick={() => generarPdfReporte({ ...reporte, empresa })}>
-                  📄 Descargar PDF
-                </button>
+                  <ActionIcon name="pdf" /> Descargar PDF</button>
               )}
             </div>
             <p className="muted small">
@@ -621,7 +617,7 @@ export default function Reportes() {
             )}
             {reporte.cantidad > 0 && (
               <div className="table-wrap">
-                <table className="table">
+                <ResponsiveTable className="table">
                   <thead>
                     <tr>
                       <th>Empleado</th>
@@ -651,7 +647,7 @@ export default function Reportes() {
                       <td className="num"><strong>{formatCOP(reporte.totalPagado)}</strong></td>
                     </tr>
                   </tfoot>
-                </table>
+                </ResponsiveTable>
               </div>
             )}
           </div>
@@ -676,8 +672,7 @@ export default function Reportes() {
                       })
                     }
                   >
-                    📄 Descargar PDF
-                  </button>
+                    <ActionIcon name="pdf" /> Descargar PDF</button>
                 )}
               </div>
 
@@ -703,7 +698,7 @@ export default function Reportes() {
               )}
               {movs.lista.length > 0 && (
                 <div className="table-wrap">
-                  <table className="table">
+                  <ResponsiveTable className="table">
                     <thead>
                       <tr>
                         <th>Fecha</th>
@@ -730,7 +725,7 @@ export default function Reportes() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </ResponsiveTable>
                 </div>
               )}
             </div>

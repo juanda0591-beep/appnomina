@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions } from '../components/erpUI.jsx'
 import { useEffect, useState } from 'react'
 import { notify } from '../utils/notify.js'
 
@@ -7,6 +8,10 @@ const etiquetas = {
   venta_pagos: 'Abonos de ventas', cliente_anticipos: 'Anticipos', productos: 'Productos',
   producto_variantes: 'Existencias por color', materiales: 'Materiales',
   producto_movimientos: 'Movimientos de productos', material_movimientos: 'Movimientos de materiales',
+  inventario_inicial_config: 'Cierre del inventario inicial', inventario_inicial_registros: 'Conteo inicial por color',
+  producto_aperturas: 'Aperturas por producto',
+  ordenes_produccion: 'Órdenes de producción', tareas_produccion: 'Procesos de producción', produccion_unidades: 'Folios de producción',
+  produccion_avances: 'Avances de producción', produccion_material_movimientos: 'Materiales de taller', produccion_recepciones: 'Recepciones de terminados',
 }
 const acciones = { crear: 'Creación', editar: 'Cambio', eliminar: 'Anulación' }
 const fecha = (s) => new Date(s).toLocaleString('es-CO', { timeZone: 'America/Bogota' })
@@ -70,30 +75,30 @@ function Respaldos() {
         <h3>Respaldos de datos</h3>
         {estado && <p className="muted">{estado.automaticos ? `Automáticos cada ${estado.horas} horas` : 'Automáticos desactivados'} · Retención: {estado.retencion} copias</p>}
       </div>
-      <div className="actions">
+      <RowActions className="actions">
         <button type="button" className="btn-secondary" disabled={ocupado} onClick={() => ejecutar(cargar)}>Actualizar</button>
         <button type="button" className="btn-primary" disabled={ocupado || estado?.enCurso} onClick={crear}>
           {ocupado || estado?.enCurso ? 'Procesando...' : 'Crear respaldo'}
         </button>
-      </div>
+      </RowActions>
     </div>
     {(error || estado?.error) && <p role="alert" className="banner error">{error || estado.error}</p>}
     {!estado && !error && <p role="status">Cargando respaldos...</p>}
-    <div className="table-wrap"><table className="table">
+    <div className="table-wrap"><ResponsiveTable className="table">
       <thead><tr><th>Creado</th><th>Tamaño</th><th>Verificación reciente</th><th>Acciones</th></tr></thead>
       <tbody>
         {estado?.archivos.map((a) => <tr key={a.nombre}>
           <td title={a.nombre}>{fecha(a.fecha)}</td>
           <td>{(a.bytes / 1048576).toFixed(2)} MB</td>
           <td>{verificados[a.nombre] || '-'}</td>
-          <td><div className="actions">
+          <td><RowActions className="actions">
             <button type="button" className="btn-secondary" disabled={ocupado} onClick={() => verificar(a.nombre)}>Verificar</button>
             <button type="button" className="btn-secondary" disabled={ocupado} onClick={() => descargar(a.nombre)}>Descargar</button>
-          </div></td>
+          </RowActions></td>
         </tr>)}
         {estado?.archivos.length === 0 && <tr><td colSpan={4}>No hay respaldos disponibles.</td></tr>}
       </tbody>
-    </table></div>
+    </ResponsiveTable></div>
   </section>
 }
 
@@ -131,7 +136,7 @@ function Actividad() {
     </form>
     {error && <p role="alert" className="banner error">{error}</p>}
     {cargando && <p role="status">Cargando actividad...</p>}
-    <div className="table-wrap"><table className="table">
+    <div className="table-wrap"><ResponsiveTable className="table">
       <thead><tr><th>Fecha</th><th>Usuario</th><th>Registro</th><th>Acción</th><th>Motivo</th><th></th></tr></thead>
       <tbody>{resultado?.registros.map((r) => <tr key={r.id}>
         <td>{fecha(r.fecha)}</td><td>{r.usuario}</td><td>{etiquetas[r.entidad] || r.entidad} #{r.registro_id}</td>
@@ -140,7 +145,7 @@ function Actividad() {
       </tr>)}
       {!cargando && resultado?.registros.length === 0 && <tr><td colSpan={6}>No hay movimientos para estos filtros.</td></tr>}
       </tbody>
-    </table></div>
+    </ResponsiveTable></div>
     {resultado && <div className="admin-toolbar">
       <span>{resultado.total} registros · Página {resultado.pagina} de {resultado.paginas}</span>
       <div className="actions">
@@ -157,10 +162,10 @@ function Actividad() {
           <button autoFocus type="button" className="btn-secondary" onClick={() => setDetalle(null)}>Cerrar</button></div>
         <p>{fecha(detalle.fecha)} · {detalle.usuario} · {acciones[detalle.accion]}</p>
         {detalle.motivo && <p className="admin-motivo">{detalle.motivo}</p>}
-        <div className="table-wrap"><table className="table"><thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead>
+        <div className="table-wrap"><ResponsiveTable className="table"><thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead>
           <tbody>{campos.filter((k) => !detalle.anterior || !detalle.posterior || detalle.anterior[k] !== detalle.posterior[k]).map((k) =>
             <tr key={k}><th>{k.replaceAll('_', ' ')}</th><td>{valor(detalle.anterior?.[k])}</td><td>{valor(detalle.posterior?.[k])}</td></tr>)}</tbody>
-        </table></div>
+        </ResponsiveTable></div>
       </div>
     </>}
   </section>
@@ -168,8 +173,8 @@ function Actividad() {
 
 export default function Administracion() {
   const [vista, setVista] = useState('respaldos')
-  return <div className="administracion">
-    <h2>Administración</h2>
+  return <div className="administracion module-shell module-administracion">
+    <PageHeader title="Administración" section="CONFIGURACIÓN" description="Gestiona los respaldos y consulta la actividad registrada en el sistema." />
     <div className="admin-tabs" role="tablist" aria-label="Administración">
       {['respaldos', 'actividad'].map((v) => <button type="button" role="tab" key={v} id={`tab-${v}`}
         tabIndex={vista === v ? 0 : -1}

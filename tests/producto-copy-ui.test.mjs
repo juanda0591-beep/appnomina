@@ -41,7 +41,7 @@ test('copy IA: editar producto existente y regenerar desde Productos y catálogo
 
   await page.goto(`${base}/productos`)
   const fila = page.getByRole('row').filter({ hasText: 'Armario de dos cuerpos' })
-  await fila.getByRole('button', { name: 'Editar', exact: true }).click()
+  await fila.getByRole('button', { name: 'Editar Armario de dos cuerpos', exact: true }).click()
   await page.getByRole('button', { name: 'Crear copy corto con IA' }).click()
   await page.getByRole('button', { name: 'Generar copy', exact: true }).click()
   await page.getByLabel('Copy sugerido').waitFor()
@@ -55,8 +55,9 @@ test('copy IA: editar producto existente y regenerar desde Productos y catálogo
   await page.getByText('Producto actualizado', { exact: true }).waitFor()
   assert.equal((await r('/productos')).data.find((p) => p.id === id).descripcion, copies[0])
 
-  await fila.getByRole('button', { name: 'Regenerar copy IA' }).click()
-  const modalProducto = page.getByRole('dialog', { name: 'Copy de Armario de dos cuerpos' })
+  await fila.getByRole('button', { name: 'Más opciones de Armario de dos cuerpos', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Generar descripción con IA', exact: true }).click()
+  const modalProducto = page.getByRole('dialog', { name: 'Descripción de Armario de dos cuerpos' })
   await modalProducto.getByLabel('Copy sugerido').waitFor()
   if (capturas) await page.screenshot({ path: join(capturas, 'producto-regenerar-lista.png') })
   assert.equal(await modalProducto.getByLabel('Copy sugerido').inputValue(), copies[1])

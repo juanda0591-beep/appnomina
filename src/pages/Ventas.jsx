@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog, ActionIcon } from '../components/erpUI.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLocalData } from '../hooks/useLocalData.js'
@@ -15,7 +16,7 @@ const hoy = hoyISO
 const ESTADO_PAGO = {
   pagado: { label: 'Pagado', chip: 'ok' },
   parcial: { label: 'Parcial', chip: 'warn' },
-  pendiente: { label: 'Debe', chip: 'danger' },
+  pendiente: { label: 'Pendiente', chip: 'danger' },
   vencida: { label: 'Vencida', chip: 'danger' },
 }
 
@@ -437,39 +438,34 @@ export default function Ventas() {
   if (cargando) {
     return (
       <div>
-        <h2>🛒 Ventas</h2>
+        <PageHeader title="Ventas" section="COMERCIAL" description="Consulta facturas, registra ventas y controla los saldos de tus clientes." />
         <div className="banner">Cargando ventas...</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>🛒 Ventas</h2>
-      <p className="muted">
-        Registra una venta directa: descuenta el stock de los productos e ingresa la plata a caja
-        automáticamente. Si el cliente tiene saldo a favor (anticipos), puedes aplicarlo.
-      </p>
-
-      {puedeCrear && (
+    <div className="module-shell module-ventas">
+      <PageHeader title="Ventas" section="COMERCIAL" description="Consulta facturas, registra ventas y controla los saldos de tus clientes." actions={puedeCrear && (
         <div className="form-actions">
           <button type="button" className="btn-primary" onClick={() => { resetForm(); setFormAbierto(true) }}>
             + Nueva venta
           </button>
           {puedeEditar && (
             <button type="button" className="btn-secondary" onClick={abrirAbonoGlobal}>
-              💰 Abono global por cliente
-            </button>
+              <ActionIcon name="money" /> Abono global por cliente</button>
           )}
         </div>
-      )}
+      )} />
+
+
 
       {/* Barra de filtros */}
-      <div className="card" style={{ marginBottom: 12 }}>
+      <div className="card erp-filter-panel" style={{ marginBottom: 12 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div>
-            <label>Periodo</label>
-            <select value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
+            <label htmlFor="field-ventas-1">Periodo</label>
+            <select id="field-ventas-1" value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
               <option value="mes">Por mes</option>
               <option value="anio">Por año</option>
               <option value="rango">Rango personalizado</option>
@@ -477,30 +473,30 @@ export default function Ventas() {
             </select>
           </div>
           {periodo === 'mes' && (
-            <div><label>Mes</label><input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></div>
+            <div><label htmlFor="field-ventas-2">Mes</label><input id="field-ventas-2" type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></div>
           )}
           {periodo === 'anio' && (
-            <div><label>Año</label><input type="number" min="2000" max="2100" value={anio} onChange={(e) => setAnio(e.target.value)} style={{ width: 100 }} /></div>
+            <div><label htmlFor="field-ventas-3">Año</label><input id="field-ventas-3" type="number" min="2000" max="2100" value={anio} onChange={(e) => setAnio(e.target.value)} style={{ width: 100 }} /></div>
           )}
           {periodo === 'rango' && (
             <>
-              <div><label>Desde</label><input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></div>
-              <div><label>Hasta</label><input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
+              <div><label htmlFor="field-ventas-4">Desde</label><input id="field-ventas-4" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></div>
+              <div><label htmlFor="field-ventas-5">Hasta</label><input id="field-ventas-5" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
             </>
           )}
           <div>
-            <label>Estado</label>
-            <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+            <label htmlFor="field-ventas-6">Estado</label>
+            <select id="field-ventas-6" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
               <option value="">Todas las facturas</option>
               <option value="pagado">Pagadas</option>
-              <option value="pendiente">No pagadas (debe)</option>
+              <option value="pendiente">Pendientes de pago</option>
               <option value="parcial">Abono parcial</option>
               <option value="vencida">Vencidas</option>
             </select>
           </div>
           <div style={{ flex: 1, minWidth: 180 }}>
-            <label>Buscar cliente o código</label>
-            <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Ej: Juan / VTA-0007" />
+            <label htmlFor="field-ventas-7">Buscar cliente o código</label>
+            <input id="field-ventas-7" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Ej: Juan / VTA-0007" />
           </div>
         </div>
       </div>
@@ -539,7 +535,7 @@ export default function Ventas() {
         )}
         {ventasFiltradas.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Factura</th>
@@ -565,20 +561,20 @@ export default function Ventas() {
                     <td className="num">{v.saldo > 0 ? <span className="texto-salida">{formatCOP(v.saldo)}</span> : '—'}</td>
                     <td><span className={`chip ${est.chip}`}>{est.label}</span></td>
                     <td className="num">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+                      <RowActions className="actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
                         {puedeEditar && v.saldo > 0 && (
-                          <button className="btn-primary btn-sm" onClick={() => abrirPago(v)}>💵 Abonar</button>
+                          <button className="btn-primary btn-sm" onClick={() => abrirPago(v)}><ActionIcon name="money" /> Abonar</button>
                         )}
                         {puedeEditar && v.estadoPago !== 'pagado' && (
-                          <button className="btn-secondary btn-sm" onClick={() => abrirEdicion(v)} title="Editar venta">✏️</button>
+                          <button className="btn-secondary btn-sm" onClick={() => abrirEdicion(v)} title="Editar venta"><ActionIcon name="edit" /></button>
                         )}
-                        <button className="btn-secondary btn-sm" onClick={() => handlePdf(v)} title="Descargar PDF">📄</button>
-                        <button className="btn-secondary btn-sm" onClick={() => handleImprimir(v)} title="Imprimir">🖨️</button>
-                        <button className="btn-secondary btn-sm" onClick={() => handleWhatsApp(v)} title="Enviar por WhatsApp">🟢</button>
+                        <button className="btn-secondary btn-sm" onClick={() => handlePdf(v)} title="Descargar PDF"><ActionIcon name="pdf" /></button>
+                        <button className="btn-secondary btn-sm" onClick={() => handleImprimir(v)} title="Imprimir"><ActionIcon name="print" /></button>
+                        <button className="btn-secondary btn-sm" onClick={() => handleWhatsApp(v)} title="Enviar por WhatsApp"><ActionIcon name="message" /></button>
                         {puedeEliminar && v.estadoPago !== 'pagado' && (
                           <button className="btn-danger btn-sm" onClick={() => handleAnular(v)}>Anular</button>
                         )}
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                   )
@@ -593,7 +589,7 @@ export default function Ventas() {
                   <td colSpan={2}></td>
                 </tr>
               </tfoot>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
       </div>
@@ -601,13 +597,14 @@ export default function Ventas() {
       {/* Modal nueva venta */}
       {formAbierto && (
         <>
-          <div className="overlay" onClick={resetForm} />
-          <form className="modal modal-lg" onSubmit={handleSubmit}>
-            <h3>{editandoId ? `Editar venta ${ventas.find((v) => v.id === editandoId)?.codigo || ''}` : pedidoOrigenId ? `Convertir pedido #${pedidoOrigenId} en venta` : 'Nueva venta'}</h3>
+          <div className="overlay" onClick={() => { if (!guardando) resetForm() }} />
+          <FormDialog className="modal-lg commerce-dialog" title={editandoId ? `Editar venta ${ventas.find((v) => v.id === editandoId)?.codigo || ''}` : pedidoOrigenId ? `Convertir pedido #${pedidoOrigenId} en venta` : 'Nueva venta'} onClose={resetForm} busy={guardando} onSubmit={handleSubmit}>
+            <div className="module-dialog-body">
+
             <div className="row">
               <div style={{ flex: 2 }}>
-                <label>Cliente *</label>
-                <select value={clienteId} onChange={(e) => { setClienteId(e.target.value); setAplicarAnticipo(false) }} required>
+                <label htmlFor="venta-cliente">Cliente *</label>
+                <select id="venta-cliente" value={clienteId} onChange={(e) => { setClienteId(e.target.value); setAplicarAnticipo(false) }} required>
                   <option value="">— Selecciona un cliente —</option>
                   {clientes.filter((c) => c.tipo !== 'proveedor').map((c) => (
                     <option key={c.id} value={c.id}>{c.nombre} {c.apellidos}</option>
@@ -615,14 +612,14 @@ export default function Ventas() {
                 </select>
               </div>
               <div style={{ flex: 1 }}>
-                <label>Fecha de la venta</label>
-                <input type="date" value={fechaVenta} onChange={(e) => setFechaVenta(e.target.value)} />
+                <label htmlFor="venta-fecha">Fecha de la venta</label>
+                <input id="venta-fecha" type="date" value={fechaVenta} onChange={(e) => setFechaVenta(e.target.value)} />
               </div>
             </div>
 
-            <label>Productos</label>
+            <label >Productos</label>
             <div className="table-wrap">
-              <table className="table compact">
+              <ResponsiveTable className="table compact">
                 <thead>
                   <tr>
                     <th style={{ minWidth: 150 }}>Producto</th>
@@ -645,7 +642,7 @@ export default function Ventas() {
                     return (
                       <tr key={i}>
                         <td>
-                          <select value={it.productoId} onChange={(e) => setItem(i, 'productoId', e.target.value)}>
+                          <select  value={it.productoId} onChange={(e) => setItem(i, 'productoId', e.target.value)}>
                             <option value="">— Producto —</option>
                             {productos.map((p) => (
                               <option key={p.id} value={p.id}>{p.nombre}</option>
@@ -679,15 +676,15 @@ export default function Ventas() {
                     )
                   })}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
             <button type="button" className="btn-secondary" onClick={addItem}>+ Agregar producto</button>
 
             {/* Descuento: ninguno / global / por producto (excluyentes) */}
             <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
               <div style={{ flex: 1 }}>
-                <label>Descuento</label>
-                <select value={descuentoTipo} onChange={(e) => setDescuentoTipo(e.target.value)}>
+                <label htmlFor="venta-descuento">Descuento</label>
+                <select id="venta-descuento" value={descuentoTipo} onChange={(e) => setDescuentoTipo(e.target.value)}>
                   <option value="ninguno">Sin descuento</option>
                   <option value="global">% sobre toda la venta</option>
                   <option value="producto">% por producto</option>
@@ -695,8 +692,8 @@ export default function Ventas() {
               </div>
               {descuentoTipo === 'global' && (
                 <div style={{ flex: 1 }}>
-                  <label>% de descuento</label>
-                  <input type="number" min="0" max="100" step="any" value={descuentoGlobal} onChange={(e) => setDescuentoGlobal(e.target.value)} placeholder="0" />
+                  <label htmlFor="field-ventas-9">% de descuento</label>
+                  <input id="field-ventas-9" type="number" min="0" max="100" step="any" value={descuentoGlobal} onChange={(e) => setDescuentoGlobal(e.target.value)} placeholder="0" />
                 </div>
               )}
               {descuentoTipo === 'producto' && (
@@ -720,8 +717,8 @@ export default function Ventas() {
             {!editandoId && ventaCredito && (
               <div className="row" style={{ marginTop: 8, alignItems: 'flex-end' }}>
                 <div style={{ flex: 1, maxWidth: 220 }}>
-                  <label>¿Cuánto paga ahora? (0 si queda debiendo todo)</label>
-                  <input
+                  <label htmlFor="field-ventas-10">¿Cuánto paga ahora? (0 si queda debiendo todo)</label>
+                  <input id="field-ventas-10"
                     type="number" min="0" step="any" placeholder="0"
                     value={pagoInicial}
                     max={saldoTrasAnticipo}
@@ -730,24 +727,24 @@ export default function Ventas() {
                 </div>
                 {quedaDebiendo > 0 && (
                   <div style={{ flex: 1, maxWidth: 220 }}>
-                    <label>Fecha límite de pago (opcional)</label>
-                    <input type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} />
+                    <label htmlFor="field-ventas-11">Fecha límite de pago (opcional)</label>
+                    <input id="field-ventas-11" type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} />
                   </div>
                 )}
               </div>
             )}
             {editandoId && (totalForm - (ventaEditando?.pagado || 0)) > 0.009 && (
               <div style={{ marginTop: 12, maxWidth: 220 }}>
-                <label>Fecha límite de pago (opcional)</label>
-                <input type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} />
+                <label htmlFor="field-ventas-12">Fecha límite de pago (opcional)</label>
+                <input id="field-ventas-12" type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} />
               </div>
             )}
 
             {/* Método de pago de lo que se cobra ahora */}
             {!editandoId && pagaAhora > 0 && (
               <div style={{ marginTop: 10 }}>
-                <label>Método de pago (de lo que se paga ahora)</label>
-                <select value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)} style={{ maxWidth: 260 }}>
+                <label htmlFor="field-ventas-13">Método de pago (de lo que se paga ahora)</label>
+                <select id="field-ventas-13" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)} style={{ maxWidth: 260 }}>
                   <option value="efectivo">Efectivo (entra a caja)</option>
                   <option value="transferencia">Transferencia bancaria (no entra a caja)</option>
                 </select>
@@ -774,16 +771,19 @@ export default function Ventas() {
               )}
             </div>
 
-            <label style={{ marginTop: 10 }}>Comentario (opcional)</label>
-            <input value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Ej: venta de contado" />
+            <label htmlFor="venta-comentario" style={{ marginTop: 10 }}>Comentario (opcional)</label>
+            <input id="venta-comentario" value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Ej: venta de contado" />
 
+            </div>
+            <div className="module-dialog-footer"><div className="module-dialog-total"><span>Total de la venta</span><strong>{formatCOP(totalForm)}</strong>{!editandoId && <span>Pago ahora: {formatCOP(pagaAhora)}</span>}</div>
             <div className="form-actions">
               <button type="submit" className="btn-primary" disabled={guardando}>
                 {guardando ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Registrar venta'}
               </button>
-              <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
+              <button type="button" className="btn-secondary" disabled={guardando} onClick={resetForm}>Cancelar</button>
             </div>
-          </form>
+          </div>
+          </FormDialog>
         </>
       )}
 
@@ -803,7 +803,7 @@ export default function Ventas() {
               {ventaDetalle.comentario && <> · 💬 {ventaDetalle.comentario}</>}
             </p>
             <div className="table-wrap">
-              <table className="table compact">
+              <ResponsiveTable className="table compact">
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -822,7 +822,7 @@ export default function Ventas() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
             <div className="totals-row" style={{ marginTop: 12, flexDirection: 'column', gap: 4 }}>
               <span>Total: <strong>{formatCOP(ventaDetalle.total)}</strong></span>
@@ -836,7 +836,7 @@ export default function Ventas() {
               <div style={{ marginTop: 12 }}>
                 <strong className="small">Abonos registrados</strong>
                 <div className="table-wrap" style={{ marginTop: 4 }}>
-                  <table className="table compact">
+                  <ResponsiveTable className="table compact">
                     <thead>
                       <tr><th>Fecha</th><th>Comentario</th><th>Método</th><th className="num">Monto</th></tr>
                     </thead>
@@ -850,18 +850,18 @@ export default function Ventas() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </ResponsiveTable>
                 </div>
               </div>
             )}
 
             <div className="form-actions" style={{ flexWrap: 'wrap' }}>
               {puedeEditar && ventaDetalle.saldo > 0 && (
-                <button className="btn-primary" onClick={() => { abrirPago(ventaDetalle); setDetalleId(null) }}>💵 Registrar abono</button>
+                <button className="btn-primary" onClick={() => { abrirPago(ventaDetalle); setDetalleId(null) }}><ActionIcon name="money" /> Registrar abono</button>
               )}
-              <button className="btn-secondary" onClick={() => handlePdf(ventaDetalle)}>📄 PDF</button>
-              <button className="btn-secondary" onClick={() => handleImprimir(ventaDetalle)}>🖨️ Imprimir</button>
-              <button className="btn-secondary" onClick={() => handleWhatsApp(ventaDetalle)}>🟢 WhatsApp</button>
+              <button className="btn-secondary" onClick={() => handlePdf(ventaDetalle)}><ActionIcon name="pdf" /> PDF</button>
+              <button className="btn-secondary" onClick={() => handleImprimir(ventaDetalle)}><ActionIcon name="print" /> Imprimir</button>
+              <button className="btn-secondary" onClick={() => handleWhatsApp(ventaDetalle)}><ActionIcon name="message" /> WhatsApp</button>
               <button className="btn-secondary" onClick={() => setDetalleId(null)}>Cerrar</button>
             </div>
           </div>
@@ -879,21 +879,21 @@ export default function Ventas() {
             </p>
             <div className="row">
               <div style={{ flex: 1 }}>
-                <label>Monto recibido</label>
-                <input type="number" min="0" step="any" max={ventaPago.saldo} value={pagoMonto} onChange={(e) => setPagoMonto(e.target.value)} placeholder="0" autoFocus />
+                <label htmlFor="field-ventas-16">Monto recibido</label>
+                <input id="field-ventas-16" type="number" min="0" step="any" max={ventaPago.saldo} value={pagoMonto} onChange={(e) => setPagoMonto(e.target.value)} placeholder="0" autoFocus />
               </div>
               <div style={{ flex: 1 }}>
-                <label>Fecha</label>
-                <input type="date" value={pagoFecha} onChange={(e) => setPagoFecha(e.target.value)} />
+                <label htmlFor="field-ventas-17">Fecha</label>
+                <input id="field-ventas-17" type="date" value={pagoFecha} onChange={(e) => setPagoFecha(e.target.value)} />
               </div>
             </div>
-            <label style={{ marginTop: 10 }}>Método de pago</label>
-            <select value={pagoMetodo} onChange={(e) => setPagoMetodo(e.target.value)}>
+            <label htmlFor="field-ventas-14" style={{ marginTop: 10 }}>Método de pago</label>
+            <select id="field-ventas-14" value={pagoMetodo} onChange={(e) => setPagoMetodo(e.target.value)}>
               <option value="efectivo">Efectivo (entra a caja)</option>
               <option value="transferencia">Transferencia bancaria (no entra a caja)</option>
             </select>
-            <label style={{ marginTop: 10 }}>Comentario (opcional)</label>
-            <input value={pagoComentario} onChange={(e) => setPagoComentario(e.target.value)} placeholder="Ej: abono en efectivo" />
+            <label htmlFor="field-ventas-15" style={{ marginTop: 10 }}>Comentario (opcional)</label>
+            <input id="field-ventas-15" value={pagoComentario} onChange={(e) => setPagoComentario(e.target.value)} placeholder="Ej: abono en efectivo" />
             <div className="form-actions">
               <button type="submit" className="btn-primary" disabled={guardandoPago}>
                 {guardandoPago ? 'Guardando…' : 'Registrar abono'}
@@ -909,13 +909,13 @@ export default function Ventas() {
         <>
           <div className="overlay" onClick={cerrarAbonoGlobal} />
           <form className="modal" onSubmit={handleAbonoGlobal}>
-            <h3>💰 Abono global por cliente</h3>
+            <h3>Abono global por cliente</h3>
             <p className="muted small" style={{ marginTop: 0 }}>
               Reparte un solo pago entre todas las facturas pendientes del cliente. Se cubren primero
               las vencidas (la más atrasada primero) y luego las demás por fecha.
             </p>
-            <label>Cliente *</label>
-            <select value={agClienteId} onChange={(e) => setAgClienteId(e.target.value)} required autoFocus>
+            <label htmlFor="field-ventas-18">Cliente *</label>
+            <select id="field-ventas-18" value={agClienteId} onChange={(e) => setAgClienteId(e.target.value)} required autoFocus>
               <option value="">— Selecciona un cliente —</option>
               {clientes.filter((c) => c.tipo !== 'proveedor').map((c) => (
                 <option key={c.id} value={c.id}>{c.nombre} {c.apellidos}</option>
@@ -929,7 +929,7 @@ export default function Ventas() {
             {agFacturas.length > 0 && (
               <>
                 <div className="table-wrap" style={{ marginTop: 10 }}>
-                  <table className="table compact">
+                  <ResponsiveTable className="table compact">
                     <thead>
                       <tr><th>Factura</th><th>Fecha</th><th>Estado</th><th className="num">Saldo</th></tr>
                     </thead>
@@ -946,17 +946,17 @@ export default function Ventas() {
                     <tfoot>
                       <tr><td colSpan={3}><strong>Total pendiente</strong></td><td className="num"><strong>{formatCOP(agDeudaTotal)}</strong></td></tr>
                     </tfoot>
-                  </table>
+                  </ResponsiveTable>
                 </div>
 
                 <div className="row" style={{ marginTop: 10 }}>
                   <div style={{ flex: 1 }}>
-                    <label>Monto recibido</label>
-                    <input type="number" min="0" step="any" value={agMonto} onChange={(e) => setAgMonto(e.target.value)} placeholder="0" />
+                    <label htmlFor="field-ventas-19">Monto recibido</label>
+                    <input id="field-ventas-19" type="number" min="0" step="any" value={agMonto} onChange={(e) => setAgMonto(e.target.value)} placeholder="0" />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <label>Fecha</label>
-                    <input type="date" value={agFecha} onChange={(e) => setAgFecha(e.target.value)} />
+                    <label htmlFor="field-ventas-20">Fecha</label>
+                    <input id="field-ventas-20" type="date" value={agFecha} onChange={(e) => setAgFecha(e.target.value)} />
                   </div>
                 </div>
                 <label style={{ marginTop: 10 }}>Método de pago</label>
@@ -971,7 +971,7 @@ export default function Ventas() {
                   <div style={{ marginTop: 12 }}>
                     <strong className="small">Cómo se repartirá</strong>
                     <div className="table-wrap" style={{ marginTop: 4 }}>
-                      <table className="table compact">
+                      <ResponsiveTable className="table compact">
                         <thead>
                           <tr><th>Factura</th><th className="num">Se aplica</th><th className="num">Saldo después</th></tr>
                         </thead>
@@ -984,7 +984,7 @@ export default function Ventas() {
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </ResponsiveTable>
                     </div>
                     {agPreview.sobrante > 0.009 && (
                       <p className="muted small" style={{ marginTop: 6 }}>

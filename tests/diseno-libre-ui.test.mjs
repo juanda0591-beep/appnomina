@@ -80,6 +80,7 @@ test('Diseño libre: arrastre real, cancelación, giros, alineación, copias, hi
   await campo('Ancho (cm)').fill('96.4')
   await campo('Alto / largo (cm)').fill('50')
   await campo('Orientación').selectOption('horizontal')
+  await libre.getByText('Posición exacta (opcional)', { exact: true }).click()
   await campo('X (mm)').fill('18')
   await libre.getByRole('button', { name: 'Crear tablero', exact: true }).click()
   await libre.getByText('Girar y copiar', { exact: true }).click()

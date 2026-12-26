@@ -27,6 +27,9 @@ import { rutasWhatsApp, encolarPedidoWhatsApp } from './whatsapp.js'
 import { registrarNomina, anularNomina, ErrorNomina } from './nomina.js'
 import { auditarSolicitud, consultarAuditoria } from './auditoria.js'
 import { gestorRespaldos, verificarRespaldo, ErrorRespaldo } from './respaldos.js'
+import { rutasAperturaProducto, registrarApertura } from './inventario-inicial.js'
+import { instalarControlProduccion, leerPlan } from './produccion-control.js'
+import { datosAvanceTarea, coloresLote, pendienteCierreLote } from './produccion-avances.js'
 import { publicKey as pushPublicKey, suscribir as pushSuscribir, desuscribir as pushDesuscribir, avisoMovimiento, notificarAdmins } from './push.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -60,6 +63,8 @@ seedUsuario() // crea el usuario admin la primera vez
 app.use('/api/portal', rutasPortal(db))
 app.use(authRequired) // protege todas las rutas /api excepto /api/login
 app.use(auditarSolicitud)
+app.use('/api/productos', rutasAperturaProducto(db, permisoRequired))
+app.use('/api/inventario-inicial', (req, res) => res.status(410).json({ error: 'La carga global fue reemplazada por Apertura dentro de cada producto.' }))
 app.use('/api/portal-admin', rutasPortalAdmin(db, adminRequired))
 app.use('/api/whatsapp', rutasWhatsApp(db, adminRequired))
 app.use('/api/ia', rutasIA({ db, permisoRequired, permisoAnyRequired }))
@@ -438,6 +443,26 @@ function movimientoSalida(m) {
 }
 
 // ============ PRODUCTOS ============
+const cantidadInventarioValida = (valor) => ['number', 'string'].includes(typeof valor)
+  && Number.isFinite(Number(valor)) && Number(valor) >= 0 && Number(valor) <= Number.MAX_SAFE_INTEGER
+const tieneCampo = (objeto, campo) => Object.prototype.hasOwnProperty.call(objeto, campo)
+const errorStockDirecto = 'Las existencias y la apertura no se pueden editar. Usa la carga inicial del administrador o el flujo de producción y ventas.'
+function aperturaModificada(body, aperturaActual) {
+  return tieneCampo(body, 'stock') || tieneCampo(body, 'stock_apertura')
+    || (tieneCampo(body, 'stockApertura')
+      && (!cantidadInventarioValida(body.stockApertura) || Number(body.stockApertura) !== aperturaActual))
+}
+function registrarAperturaProducto(productoId, varianteId, cantidad, costo, usuario) {
+  if (cantidad <= 0) return
+  db.prepare('INSERT INTO producto_aperturas (producto_id, usuario, motivo, registrado_en) VALUES (?, ?, ?, ?)')
+    .run(productoId, usuario, 'Inventario inicial al crear el producto', new Date().toISOString())
+  registrarApertura(db, { productoId, varianteId, cantidad, costo, usuario, motivo: 'Inventario inicial al crear el producto o color' })
+}
+function validarAltaInicial(req, res, next) {
+  if (!(Number(req.body.stockApertura) > 0)) return next()
+  permisoRequired('productos', 'apertura')(req, res, next)
+}
+
 app.get('/api/productos', permisoAnyRequired([
   ['productos', 'ver'],
   ['nomina', 'ver'],
@@ -447,7 +472,13 @@ app.get('/api/productos', permisoAnyRequired([
   res.json(productos.map(productoConProcesos))
 })
 
-app.post('/api/productos', permisoRequired('productos', 'crear'), (req, res) => {
+app.post('/api/productos', permisoRequired('productos', 'crear'), (req, res, next) => {
+  if (tieneCampo(req.body, 'stock') || tieneCampo(req.body, 'stock_apertura')) return res.status(400).json({ error: errorStockDirecto })
+  if (!cantidadInventarioValida(req.body.stockApertura ?? 0) || !cantidadInventarioValida(req.body.stockMinimo ?? 0)) {
+    return res.status(400).json({ error: 'La apertura y el mínimo deben ser cantidades finitas mayores o iguales a cero.' })
+  }
+  validarAltaInicial(req, res, next)
+}, (req, res) => {
   const {
     nombre, procesos = [], descripcion = '', valorVenta, valorCompra,
     stockApertura, stockMinimo,
@@ -468,10 +499,11 @@ app.post('/api/productos', permisoRequired('productos', 'crear'), (req, res) => 
     const codigo = `PRD-${String(pid).padStart(4, '0')}`
     db.prepare('UPDATE productos SET codigo = ? WHERE id = ?').run(codigo, pid)
     // Variante por defecto (sin color): aquí vive el stock del inventario.
-    db.prepare(
+    const variante = db.prepare(
       `INSERT INTO producto_variantes (producto_id, color_id, codigo, stock, stock_apertura, stock_minimo, activo)
        VALUES (?, NULL, ?, ?, ?, ?, 1)`
     ).run(pid, codigo, apertura, apertura, minimo)
+    registrarAperturaProducto(pid, variante.lastInsertRowid, apertura, valorCompra, req.usuario)
     insertarProcesosConReceta(pid, procesos)
     return pid
   })
@@ -483,12 +515,15 @@ app.put('/api/productos/:id', permisoRequired('productos', 'editar'), (req, res)
   const { id } = req.params
   const {
     nombre, procesos = [], descripcion = '', valorVenta, valorCompra,
-    stockApertura, stockMinimo,
+    stockMinimo,
   } = req.body
   const actual = db.prepare('SELECT * FROM productos WHERE id = ?').get(id)
   if (!actual) return res.status(404).json({ error: 'Producto no encontrado' })
-  const aperturaNueva = Number(stockApertura) || 0
-  const minimoNuevo = Number(stockMinimo) || 0
+  const aperturaActual = variantesDeProducto(id).reduce((s, v) => s + v.stockApertura, 0)
+  if (aperturaModificada(req.body, aperturaActual)) return res.status(409).json({ error: errorStockDirecto })
+  if (tieneCampo(req.body, 'stockMinimo') && !cantidadInventarioValida(stockMinimo)) {
+    return res.status(400).json({ error: 'El mínimo debe ser una cantidad finita mayor o igual a cero.' })
+  }
   const update = db.transaction(() => {
     db.prepare(
       `UPDATE productos SET nombre = ?, descripcion = ?, valor_venta = ?, valor_compra = ? WHERE id = ?`
@@ -496,17 +531,11 @@ app.put('/api/productos/:id', permisoRequired('productos', 'editar'), (req, res)
       nombre.trim(), String(descripcion || ''),
       Number(valorVenta) || 0, Number(valorCompra) || 0, id,
     )
-    // Ajusta la variante por defecto: al cambiar la apertura, mueve el stock por la
-    // diferencia (para no perder lo abastecido por producción). Si el producto tiene
-    // varias variantes (Fase 2), solo se toca la variante sin color como referencia.
+    // Editar el catálogo nunca cambia cantidades, ni siquiera para administradores.
     const def = variantePorDefecto(id)
-    if (def) {
-      const diff = aperturaNueva - (def.stock_apertura || 0)
-      db.prepare(
-        'UPDATE producto_variantes SET stock_apertura = ?, stock = ?, stock_minimo = ? WHERE id = ?'
-      ).run(aperturaNueva, (def.stock || 0) + diff, minimoNuevo, def.id)
+    if (def && tieneCampo(req.body, 'stockMinimo')) {
+      db.prepare('UPDATE producto_variantes SET stock_minimo = ? WHERE id = ?').run(Number(stockMinimo), def.id)
     }
-    recalcularStockProducto(id)
     db.prepare('DELETE FROM procesos WHERE producto_id = ?').run(id)
     insertarProcesosConReceta(id, procesos)
   })
@@ -525,13 +554,24 @@ app.patch('/api/productos/:id/descripcion', permisoRequired('productos', 'editar
 })
 
 app.delete('/api/productos/:id', permisoRequired('productos', 'eliminar'), (req, res) => {
+  const conStock = db.prepare('SELECT id FROM producto_variantes WHERE producto_id = ? AND stock != 0 LIMIT 1').get(req.params.id)
+  const conHistorial = db.prepare('SELECT id FROM producto_movimientos WHERE producto_id = ? LIMIT 1').get(req.params.id)
+  const conApertura = db.prepare('SELECT id FROM producto_aperturas WHERE producto_id = ?').get(req.params.id)
+  if (conStock || conHistorial || conApertura) return res.status(409).json({ error: 'No se puede eliminar un producto con existencias o movimientos de inventario.' })
   db.prepare('DELETE FROM productos WHERE id = ?').run(req.params.id)
   res.json({ ok: true })
 })
 
 // ---- Variantes de un producto (colores). El stock vive por variante. ----
 // Agrega una variante de color a un producto.
-app.post('/api/productos/:id/variantes', permisoRequired('productos', 'editar'), (req, res) => {
+app.post('/api/productos/:id/variantes', permisoRequired('productos', 'editar'), (req, res, next) => {
+  if (tieneCampo(req.body, 'stock') || tieneCampo(req.body, 'stock_apertura')) return res.status(400).json({ error: errorStockDirecto })
+  if (!cantidadInventarioValida(req.body.stockApertura ?? 0) || !cantidadInventarioValida(req.body.stockMinimo ?? 0)) {
+    return res.status(400).json({ error: 'La apertura y el mínimo deben ser cantidades finitas mayores o iguales a cero.' })
+  }
+  if (Number(req.body.stockApertura) > 0) return res.status(409).json({ error: 'Agrega el color en cero. Usa Apertura para el inventario inicial del producto o Producción para las unidades nuevas.' })
+  next()
+}, (req, res) => {
   const { id } = req.params
   const { colorId, stockApertura = 0, stockMinimo = 0 } = req.body
   const producto = db.prepare('SELECT * FROM productos WHERE id = ?').get(id)
@@ -540,38 +580,42 @@ app.post('/api/productos/:id/variantes', permisoRequired('productos', 'editar'),
   const yaExiste = db.prepare('SELECT id FROM producto_variantes WHERE producto_id = ? AND color_id = ? AND activo = 1').get(id, colorId)
   if (yaExiste) return res.status(400).json({ error: 'Ese color ya existe para este producto' })
   const color = db.prepare('SELECT * FROM colores WHERE id = ?').get(colorId)
+  if (!color) return res.status(400).json({ error: 'Color no encontrado' })
   const apertura = Number(stockApertura) || 0
   const sufijo = (color?.nombre || '').slice(0, 3).toUpperCase()
   const codigo = `${producto.codigo || 'PRD'}-${sufijo}`
   db.transaction(() => {
-    db.prepare(
+    const variante = db.prepare(
       `INSERT INTO producto_variantes (producto_id, color_id, codigo, stock, stock_apertura, stock_minimo, activo)
        VALUES (?, ?, ?, ?, ?, ?, 1)`
     ).run(id, colorId, codigo, apertura, apertura, Number(stockMinimo) || 0)
+    registrarAperturaProducto(id, variante.lastInsertRowid, apertura, producto.valor_compra, req.usuario)
     recalcularStockProducto(id)
   })()
   res.json(productoConProcesos(db.prepare('SELECT * FROM productos WHERE id = ?').get(id)))
 })
 
-// Edita una variante (stock de apertura / mínimo). Ajusta stock por diferencia de apertura.
+// Solo permite cambiar el mínimo; la apertura es un dato histórico inmutable.
 app.put('/api/productos/:id/variantes/:varId', permisoRequired('productos', 'editar'), (req, res) => {
   const { id, varId } = req.params
-  const { stockApertura, stockMinimo } = req.body
-  const v = db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ?').get(varId, id)
+  const { stockMinimo } = req.body
+  const v = db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ? AND activo = 1').get(varId, id)
   if (!v) return res.status(404).json({ error: 'Variante no encontrada' })
-  const aperturaNueva = Number(stockApertura) || 0
-  const diff = aperturaNueva - (v.stock_apertura || 0)
-  db.transaction(() => {
-    db.prepare('UPDATE producto_variantes SET stock_apertura = ?, stock = ?, stock_minimo = ? WHERE id = ?')
-      .run(aperturaNueva, (v.stock || 0) + diff, Number(stockMinimo) || 0, varId)
-    recalcularStockProducto(id)
-  })()
+  if (aperturaModificada(req.body, v.stock_apertura || 0)) return res.status(409).json({ error: errorStockDirecto })
+  if (!cantidadInventarioValida(stockMinimo)) return res.status(400).json({ error: 'Indica un mínimo válido mayor o igual a cero.' })
+  db.prepare('UPDATE producto_variantes SET stock_minimo = ? WHERE id = ?').run(Number(stockMinimo), varId)
   res.json(productoConProcesos(db.prepare('SELECT * FROM productos WHERE id = ?').get(id)))
 })
 
 // Desactiva una variante (no se borra para conservar histórico de movimientos).
 app.delete('/api/productos/:id/variantes/:varId', permisoRequired('productos', 'editar'), (req, res) => {
   const { id, varId } = req.params
+  const variante = db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ? AND activo = 1').get(varId, id)
+  if (!variante) return res.status(404).json({ error: 'Variante no encontrada' })
+  if (db.prepare('SELECT id FROM inventario_inicial_registros WHERE variante_id = ?').get(varId)) {
+    return res.status(409).json({ error: 'Este color tiene inventario inicial registrado y debe conservarse para su trazabilidad.' })
+  }
+  if (variante.stock !== 0) return res.status(409).json({ error: 'No se puede quitar un color con existencias. Registra primero su salida por el flujo correspondiente.' })
   const activas = db.prepare('SELECT COUNT(*) n FROM producto_variantes WHERE producto_id = ? AND activo = 1').get(id).n
   if (activas <= 1) return res.status(400).json({ error: 'El producto debe conservar al menos una variante' })
   db.transaction(() => {
@@ -590,44 +634,25 @@ function movimientoProductoSalida(m) {
     costoUnitario: m.costo_unitario,
     fecha: m.fecha,
     descripcion: m.descripcion || '',
+    responsable: m.responsable || '',
+    registradoEn: m.registrado_en || '',
+    colorNombre: m.color_nombre || 'Sin color',
     ordenProduccionId: m.orden_produccion_id,
   }
 }
 
-// Entrada manual de producto comprado (no fabricado): suma stock y, si viene, actualiza
-// el valor de compra. Queda registrada como movimiento tipo 'entrada'.
-app.post('/api/productos/:id/entrada', permisoRequired('productos', 'crear'), (req, res) => {
-  const { id } = req.params
-  const { cantidad, costoUnitario, fecha, descripcion, varianteId } = req.body
-  const cant = Number(cantidad) || 0
-  if (cant <= 0) return res.status(400).json({ error: 'La cantidad debe ser mayor a 0' })
-  const costo = Number(costoUnitario) || 0
-
-  const producto = db.prepare('SELECT * FROM productos WHERE id = ?').get(id)
-  if (!producto) return res.status(404).json({ error: 'Producto no encontrado' })
-
-  // Variante destino: la indicada, o la por defecto (Fase 1 / productos sin color).
-  const variante = varianteId
-    ? db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ?').get(varianteId, id)
-    : variantePorDefecto(id)
-  if (!variante) return res.status(400).json({ error: 'El producto no tiene una variante para recibir stock' })
-
-  const update = db.transaction(() => {
-    db.prepare(
-      `INSERT INTO producto_movimientos (producto_id, variante_id, tipo, cantidad, costo_unitario, fecha, descripcion)
-       VALUES (?, ?, 'entrada', ?, ?, ?, ?)`
-    ).run(id, variante.id, cant, costo, fecha || new Date().toISOString(), (descripcion || '').trim())
-    db.prepare('UPDATE producto_variantes SET stock = stock + ? WHERE id = ?').run(cant, variante.id)
-    if (costo > 0) db.prepare('UPDATE productos SET valor_compra = ? WHERE id = ?').run(costo, id)
-    recalcularStockProducto(id)
-  })
-  update()
-  res.json(productoConProcesos(db.prepare('SELECT * FROM productos WHERE id = ?').get(id)))
+// La fábrica solo recibe producto terminado desde producción, además de su carga inicial.
+app.post('/api/productos/:id/entrada', (req, res) => {
+  res.status(403).json({ error: 'Las entradas por compra de productos están desactivadas. Usa la carga inicial del administrador o termina una orden de producción.' })
 })
 
 app.get('/api/productos/:id/movimientos', permisoRequired('productos', 'ver'), (req, res) => {
   const movimientos = db
-    .prepare('SELECT * FROM producto_movimientos WHERE producto_id = ? ORDER BY fecha DESC, id DESC')
+    .prepare(`SELECT m.*, c.nombre AS color_nombre,
+      (SELECT a.usuario FROM auditoria a WHERE a.entidad = 'producto_movimientos' AND a.registro_id = m.id AND a.accion = 'crear' ORDER BY a.id LIMIT 1) AS responsable,
+      (SELECT a.fecha FROM auditoria a WHERE a.entidad = 'producto_movimientos' AND a.registro_id = m.id AND a.accion = 'crear' ORDER BY a.id LIMIT 1) AS registrado_en
+      FROM producto_movimientos m LEFT JOIN producto_variantes v ON v.id = m.variante_id
+      LEFT JOIN colores c ON c.id = v.color_id WHERE m.producto_id = ? ORDER BY m.fecha DESC, m.id DESC`)
     .all(req.params.id)
   res.json(movimientos.map(movimientoProductoSalida))
 })
@@ -1547,6 +1572,7 @@ const materialesConsumidosStmt = db.prepare(
 // (exacto); si el proceso fue re-creado al editar el producto (ids nuevos), cae
 // al nombre dentro del mismo producto, que es más estable.
 function pagoUnitarioDeTarea(t) {
+  if (t.pago_unitario_fijo != null) return Number(t.pago_unitario_fijo) || 0
   if (t.proceso_id) {
     const p = db.prepare('SELECT pago FROM procesos WHERE id = ?').get(t.proceso_id)
     if (p) return Number(p.pago) || 0
@@ -1562,6 +1588,7 @@ function pagoUnitarioDeTarea(t) {
 
 function tareaProduccionSalida(t) {
   const pagoUnitario = pagoUnitarioDeTarea(t)
+  const avance = datosAvanceTarea(db, t)
   return {
     id: t.id,
     empleadoId: t.empleado_id,
@@ -1570,6 +1597,7 @@ function tareaProduccionSalida(t) {
     productoNombre: t.producto_nombre || '',
     procesoNombre: t.proceso_nombre || '',
     cantidad: t.cantidad,
+    cantidadEntrada: t.cantidad_entrada ?? t.cantidad,
     progreso: t.progreso,
     estado: t.estado,
     comentario: t.comentario || '',
@@ -1581,7 +1609,11 @@ function tareaProduccionSalida(t) {
     actualizado: t.actualizado,
     inicioReal: t.inicio_real || null,
     finReal: t.fin_real || null,
-    materialesConsumidos: materialesConsumidosStmt.all(t.id).map((m) => ({
+    ...avance,
+    materialesConsumidos: t.seguimiento_version === 2 ? avance.materialesTaller.filter((m) => m.consumido > 0).map((m) => ({
+      materialId: m.materialId, materialNombre: m.materialNombre, unidad: m.unidad, cantidad: m.consumido,
+      costoUnitario: m.consumido > 0 ? m.costoConsumido / m.consumido : 0,
+    })) : materialesConsumidosStmt.all(t.id).map((m) => ({
       materialId: m.material_id,
       materialNombre: m.material_nombre,
       unidad: m.unidad,
@@ -1609,7 +1641,7 @@ function calcularCostoUnitarioEstimado(d) {
 // Una orden está atrasada si tiene fecha de entrega pasada y no está terminada
 // (mismo criterio que usa el frontend en el tablero/Kanban de Producción).
 function ordenAtrasada(o) {
-  if (!o.fecha_entrega || o.estado === 'terminada') return false
+  if (!o.fecha_entrega || ['terminada', 'cancelada'].includes(o.estado)) return false
   return o.fecha_entrega.slice(0, 10) < new Date().toISOString().slice(0, 10)
 }
 
@@ -1629,13 +1661,15 @@ function ordenProduccionSalida(o) {
   }
   const total = materiales + manoObra
   // Unidades producidas = cantidad del último proceso (refleja la merma).
-  const producidas = tareas.length ? Number(tareas[tareas.length - 1].cantidad) || 0 : 0
+  const ultimoProceso = leerPlan(o).at(-1)?.nombre
+  const producidas = tareas.filter((t) => t.procesoNombre === ultimoProceso).reduce((n, t) => n + (Number(t.cantidad) || 0), 0)
   const unitario = producidas > 0 ? total / producidas : 0
 
   // Comparación: valor de venta del producto + costo estimado del costeo ligado.
   const producto = o.producto_id ? db.prepare('SELECT valor_venta FROM productos WHERE id = ?').get(o.producto_id) : null
   const valorVenta = producto ? Number(producto.valor_venta) || 0 : 0
   const costeo = o.producto_id ? db.prepare('SELECT datos FROM costeos WHERE producto_id = ? ORDER BY id DESC LIMIT 1').get(o.producto_id) : null
+  const colores = o.color_desde ? coloresLote(db, o).map(({ plan, ...c }) => c) : []
   let costoEstimadoUnit = null
   if (costeo) {
     try { costoEstimadoUnit = calcularCostoUnitarioEstimado(JSON.parse(costeo.datos || '{}')) } catch { costoEstimadoUnit = null }
@@ -1643,10 +1677,18 @@ function ordenProduccionSalida(o) {
 
   return {
     id: o.id,
+    procesosPlan: leerPlan(o),
+    planOrigen: o.plan_origen,
+    cerradoEn: o.cerrado_en,
+    reaperturas: o.reaperturas || 0,
+    seguimientoVersion: o.seguimiento_version || 1,
+    procesoColorId: o.color_desde || null,
+    colores,
+    motivoNoTerminar: o.seguimiento_version === 2 ? pendienteCierreLote(db, o) : null,
     productoId: o.producto_id,
     productoNombre: o.producto_nombre || '',
     varianteId: o.variante_id || null,
-    colorNombre: o.color_nombre || '',
+    colorNombre: o.color_desde ? colores.length ? colores.map((c) => `${c.colorNombre}: ${c.cantidad}`).join(' · ') : 'Por definir en acabado' : o.color_nombre || '',
     cantidad: o.cantidad,
     estado: o.estado,
     comentario: o.comentario || '',
@@ -1676,6 +1718,8 @@ function unidadSalida(u) {
   return {
     id: u.id,
     ordenId: u.orden_id,
+    varianteId: u.variante_id || null,
+    colorNombre: u.variante_id ? db.prepare('SELECT c.nombre FROM producto_variantes v JOIN colores c ON c.id = v.color_id WHERE v.id = ?').get(u.variante_id)?.nombre || '' : '',
     folio: u.folio,
     fechaProduccion: u.fecha_produccion || null,
     garantiaMeses: u.garantia_meses,
@@ -1687,19 +1731,19 @@ function unidadSalida(u) {
 // único para su pegatina de garantía. Idempotente: si la orden ya tiene unidades,
 // no hace nada (para que reabrir/re-terminar no las duplique).
 function generarUnidadesOrden(orden, fechaProduccion, garantiaMeses = 6) {
-  const yaHay = db.prepare('SELECT COUNT(*) AS n FROM produccion_unidades WHERE orden_id = ?').get(orden.id)
+  const yaHay = db.prepare('SELECT COUNT(*) AS n FROM produccion_unidades WHERE orden_id = ? AND anulada = 0').get(orden.id)
   if (yaHay && yaHay.n > 0) return
   // Cuántas unidades: las realmente producidas (último proceso), o la cantidad
   // planificada si aún no hay procesos. Se redondea (unidades físicas enteras).
   const producidas = cantidadAbastecerOrden(orden.id)
-  const n = Math.max(0, Math.round(producidas > 0 ? producidas : Number(orden.cantidad) || 0))
+  const n = Math.max(0, Math.round(producidas))
   if (n === 0) return
   const insert = db.prepare(
     `INSERT INTO produccion_unidades (orden_id, folio, fecha_produccion, garantia_meses, creado)
      VALUES (?, ?, ?, ?, ?)`
   )
   for (let i = 1; i <= n; i++) {
-    const folio = `OP${orden.id}-${String(i).padStart(3, '0')}`
+    const folio = `OP${orden.id}${orden.reaperturas ? `-R${orden.reaperturas}` : ''}-${String(i).padStart(3, '0')}`
     insert.run(orden.id, folio, fechaProduccion, garantiaMeses, fechaProduccion)
   }
 }
@@ -1708,56 +1752,16 @@ function generarUnidadesOrden(orden, fechaProduccion, garantiaMeses = 6) {
 // la cantidad del ÚLTIMO proceso (el más reciente por creación), para reflejar
 // la merma entre procesos (ej: cortaron 30 pero ensamblaron 28 → suma 28).
 function cantidadAbastecerOrden(ordenId) {
-  const ultima = db
-    .prepare('SELECT cantidad FROM tareas_produccion WHERE orden_produccion_id = ? ORDER BY creado DESC, id DESC LIMIT 1')
-    .get(ordenId)
+  const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(ordenId)
+  const ultimo = leerPlan(orden).at(-1)
+  const ultima = ultimo ? db.prepare('SELECT cantidad FROM tareas_produccion WHERE orden_produccion_id = ? AND lower(proceso_nombre) = lower(?) ORDER BY id DESC LIMIT 1').get(ordenId, ultimo.nombre) : null
   return ultima ? Number(ultima.cantidad) || 0 : 0
 }
 
-// Suma al stock del producto lo que abastece la orden y lo registra en la orden.
-// Si la orden ya había abastecido, primero revierte lo anterior (idempotente).
-function abastecerStockProducto(orden) {
-  if (!orden.producto_id) return
-  const previo = Number(orden.stock_abastecido) || 0
-  const nuevo = cantidadAbastecerOrden(orden.id)
-  const delta = nuevo - previo
-  // Variante que produce esta orden: la indicada, o la por defecto (Fase 1 / sin color)
-  const varId = orden.variante_id || variantePorDefecto(orden.producto_id)?.id
-  if (delta !== 0 && varId) {
-    db.prepare('UPDATE producto_variantes SET stock = stock + ? WHERE id = ?').run(delta, varId)
-    recalcularStockProducto(orden.producto_id)
-    // Registra el abastecimiento por producción en el historial del producto
-    db.prepare(
-      `INSERT INTO producto_movimientos (producto_id, variante_id, tipo, cantidad, costo_unitario, fecha, descripcion, orden_produccion_id)
-       VALUES (?, ?, 'produccion', ?, 0, ?, ?, ?)`
-    ).run(orden.producto_id, varId, delta, new Date().toISOString(), `Producción: orden #${orden.id}`, orden.id)
-  }
-  db.prepare('UPDATE ordenes_produccion SET stock_abastecido = ? WHERE id = ?').run(nuevo, orden.id)
-}
-
-// Revierte del stock del producto lo que la orden había abastecido (al reabrir o
-// eliminar una orden terminada) y deja el marcador en 0.
-function revertirStockProducto(orden) {
-  const previo = Number(orden.stock_abastecido) || 0
-  if (previo !== 0 && orden.producto_id) {
-    const varId = orden.variante_id || variantePorDefecto(orden.producto_id)?.id
-    if (varId) {
-      db.prepare('UPDATE producto_variantes SET stock = stock - ? WHERE id = ?').run(previo, varId)
-      recalcularStockProducto(orden.producto_id)
-    }
-    // Registra la reversa (cantidad negativa) para dejar rastro en el historial
-    db.prepare(
-      `INSERT INTO producto_movimientos (producto_id, variante_id, tipo, cantidad, costo_unitario, fecha, descripcion, orden_produccion_id)
-       VALUES (?, ?, 'produccion', ?, 0, ?, ?, ?)`
-    ).run(orden.producto_id, orden.variante_id || variantePorDefecto(orden.producto_id)?.id || null, -previo, new Date().toISOString(), `Reversa producción: orden #${orden.id} reabierta/eliminada`, orden.id)
-  }
-  db.prepare('UPDATE ordenes_produccion SET stock_abastecido = 0 WHERE id = ?').run(orden.id)
-}
-
-const insertTareaProduccionHistorial = db.prepare(
-  `INSERT INTO tarea_produccion_historial (tarea_id, usuario, progreso_anterior, progreso_nuevo, comentario, fecha)
-   VALUES (?, ?, ?, ?, ?, ?)`
-)
+// Las escrituras de fabricación se gestionan en el módulo aislado de producción.
+instalarControlProduccion(app, { db, permisoRequired, adminRequired,
+  ordenSalida: ordenProduccionSalida, tareaSalida: tareaProduccionSalida,
+  recalcularStock: recalcularStockProducto, generarUnidades: generarUnidadesOrden })
 
 // ---- Órdenes de producción (agrupan tareas de un mismo lote/producto) ----
 app.get('/api/ordenes-produccion', permisoAnyRequired([
@@ -1774,74 +1778,6 @@ app.get('/api/ordenes-produccion', permisoAnyRequired([
   res.json(rows.map(ordenProduccionSalida))
 })
 
-app.post('/api/ordenes-produccion', permisoRequired('gestion-produccion', 'crear'), (req, res) => {
-  const { productoId, cantidad, comentario, fechaEntrega, varianteId } = req.body
-  const cant = Number(cantidad) || 0
-  if (!(cant > 0)) return res.status(400).json({ error: 'Indica una cantidad mayor a 0' })
-
-  const producto = productoId ? db.prepare('SELECT * FROM productos WHERE id = ?').get(productoId) : null
-  // Variante (color) que fabrica la orden: la indicada o la por defecto del producto.
-  const variante = varianteId
-    ? db.prepare('SELECT * FROM producto_variantes WHERE id = ? AND producto_id = ?').get(varianteId, productoId)
-    : (productoId ? variantePorDefecto(productoId) : null)
-  const colorNombre = variante?.color_id
-    ? (db.prepare('SELECT nombre FROM colores WHERE id = ?').get(variante.color_id)?.nombre || '')
-    : ''
-  const ahora = new Date().toISOString()
-  const r = db.prepare(
-    `INSERT INTO ordenes_produccion (producto_id, producto_nombre, variante_id, color_nombre, cantidad, estado, comentario, fecha_entrega, creado, actualizado)
-     VALUES (?, ?, ?, ?, ?, 'pendiente', ?, ?, ?, ?)`
-  ).run(productoId || null, producto?.nombre || '', variante?.id || null, colorNombre, cant, comentario || '', fechaEntrega || null, ahora, ahora)
-  res.json(ordenProduccionSalida(db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(r.lastInsertRowid)))
-})
-
-app.put('/api/ordenes-produccion/:id', permisoRequired('gestion-produccion', 'editar'), (req, res) => {
-  const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(req.params.id)
-  if (!orden) return res.status(404).json({ error: 'Orden no encontrada' })
-  const { cantidad, comentario, fechaEntrega } = req.body
-  const nuevaCantidad = cantidad == null ? orden.cantidad : Number(cantidad) || 0
-  const nuevoComentario = comentario == null ? orden.comentario : String(comentario)
-  const nuevaFechaEntrega = fechaEntrega === undefined ? orden.fecha_entrega : (fechaEntrega || null)
-  const ahora = new Date().toISOString()
-  db.prepare('UPDATE ordenes_produccion SET cantidad = ?, comentario = ?, fecha_entrega = ?, actualizado = ? WHERE id = ?')
-    .run(nuevaCantidad, nuevoComentario, nuevaFechaEntrega, ahora, orden.id)
-  res.json(ordenProduccionSalida(db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(orden.id)))
-})
-
-app.post('/api/ordenes-produccion/:id/terminar', permisoRequired('gestion-produccion', 'editar'), (req, res) => {
-  const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(req.params.id)
-  if (!orden) return res.status(404).json({ error: 'Orden no encontrada' })
-
-  // El producto debe haber pasado por todas sus etapas: la orden debe tener todos
-  // los procesos configurados en el producto y todos deben estar terminados.
-  const tareas = db.prepare('SELECT * FROM tareas_produccion WHERE orden_produccion_id = ?').all(orden.id)
-  const procesosProducto = orden.producto_id
-    ? db.prepare('SELECT nombre FROM procesos WHERE producto_id = ?').all(orden.producto_id)
-    : []
-  if (procesosProducto.length > 0) {
-    const enOrden = new Set(tareas.map((t) => (t.proceso_nombre || '').toLowerCase()))
-    const faltantes = procesosProducto.filter((p) => !enOrden.has((p.nombre || '').toLowerCase()))
-    if (faltantes.length > 0) {
-      return res.status(400).json({ error: `Faltan procesos del producto: ${faltantes.map((p) => p.nombre).join(', ')}` })
-    }
-  }
-  const sinTerminar = tareas.filter((t) => t.estado !== 'terminada')
-  if (sinTerminar.length > 0) {
-    return res.status(400).json({ error: `Faltan procesos por terminar: ${sinTerminar.map((t) => t.proceso_nombre).join(', ')}` })
-  }
-
-  const ahora = new Date().toISOString()
-  const terminar = db.transaction(() => {
-    db.prepare("UPDATE ordenes_produccion SET estado = 'terminada', actualizado = ? WHERE id = ?").run(ahora, orden.id)
-    // Al terminar, abastece el stock del producto con la cantidad del último proceso
-    abastecerStockProducto(orden)
-    // Genera las unidades con folio para las pegatinas de garantía (idempotente)
-    generarUnidadesOrden(orden, ahora)
-  })
-  terminar()
-  res.json(ordenProduccionSalida(db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(orden.id)))
-})
-
 // Unidades producidas de una orden (para imprimir las pegatinas QR de garantía).
 // Devuelve cada folio con su fecha de producción y la fecha de fin de garantía.
 app.get('/api/ordenes-produccion/:id/unidades', permisoRequired('gestion-produccion', 'ver'), (req, res) => {
@@ -1850,11 +1786,11 @@ app.get('/api/ordenes-produccion/:id/unidades', permisoRequired('gestion-producc
   // Órdenes terminadas antes de existir esta función no tienen unidades: se generan
   // al vuelo usando su fecha de terminado (actualizado) como fecha de producción.
   if (orden.estado === 'terminada') {
-    const hay = db.prepare('SELECT COUNT(*) AS n FROM produccion_unidades WHERE orden_id = ?').get(orden.id)
-    if (!hay || hay.n === 0) generarUnidadesOrden(orden, orden.actualizado || orden.creado || new Date().toISOString())
+    const hay = db.prepare('SELECT COUNT(*) AS n FROM produccion_unidades WHERE orden_id = ? AND anulada = 0').get(orden.id)
+    if ((!hay || hay.n === 0) && orden.seguimiento_version !== 2) generarUnidadesOrden(orden, orden.actualizado || orden.creado || new Date().toISOString())
   }
   const unidades = db
-    .prepare('SELECT * FROM produccion_unidades WHERE orden_id = ? ORDER BY id ASC')
+    .prepare('SELECT * FROM produccion_unidades WHERE orden_id = ? AND anulada = 0 ORDER BY id ASC')
     .all(orden.id)
     .map(unidadSalida)
   res.json({
@@ -1870,9 +1806,9 @@ app.put('/api/ordenes-produccion/:id/garantia', permisoRequired('gestion-producc
   const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(req.params.id)
   if (!orden) return res.status(404).json({ error: 'Orden no encontrada' })
   const meses = Math.max(0, Math.round(Number(req.body?.garantiaMeses) || 0))
-  db.prepare('UPDATE produccion_unidades SET garantia_meses = ? WHERE orden_id = ?').run(meses, orden.id)
+  db.prepare('UPDATE produccion_unidades SET garantia_meses = ? WHERE orden_id = ? AND anulada = 0').run(meses, orden.id)
   const unidades = db
-    .prepare('SELECT * FROM produccion_unidades WHERE orden_id = ? ORDER BY id ASC')
+    .prepare('SELECT * FROM produccion_unidades WHERE orden_id = ? AND anulada = 0 ORDER BY id ASC')
     .all(orden.id)
     .map(unidadSalida)
   res.json({ ordenId: orden.id, unidades })
@@ -1882,36 +1818,13 @@ app.put('/api/ordenes-produccion/:id/garantia', permisoRequired('gestion-producc
 // pendiente↔en_progreso; para pasar a 'terminada' se usa /terminar (que valida
 // procesos completos y abastece stock), y para salir de 'terminada' se reabre
 // agregando trabajo. Si se retrocede una orden que ya abasteció, se revierte.
-app.post('/api/ordenes-produccion/:id/estado', permisoRequired('gestion-produccion', 'editar'), (req, res) => {
-  const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(req.params.id)
-  if (!orden) return res.status(404).json({ error: 'Orden no encontrada' })
-  const { estado } = req.body
-  if (!['pendiente', 'en_progreso'].includes(estado)) {
-    return res.status(400).json({ error: 'Estado inválido. Para terminar usa el botón Terminar.' })
-  }
-  const ahora = new Date().toISOString()
-  const tx = db.transaction(() => {
-    // Si venía de 'terminada', revertir el stock que había abastecido.
-    if (orden.estado === 'terminada') revertirStockProducto(orden)
-    db.prepare('UPDATE ordenes_produccion SET estado = ?, actualizado = ? WHERE id = ?').run(estado, ahora, orden.id)
-  })
-  tx()
-  res.json(ordenProduccionSalida(db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(orden.id)))
-})
+
 
 // Cancela una orden abandonada. No revierte materiales ya consumidos por sus
 // procesos (misma limitación que eliminar una tarea: el descuento de inventario
 // no es reversible automáticamente) ni afecta el stock del producto, porque una
 // orden cancelada nunca llegó a abastecerlo (eso solo pasa al terminar).
-app.post('/api/ordenes-produccion/:id/cancelar', permisoRequired('gestion-produccion', 'editar'), (req, res) => {
-  const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(req.params.id)
-  if (!orden) return res.status(404).json({ error: 'Orden no encontrada' })
-  if (orden.estado === 'terminada') return res.status(400).json({ error: 'No se puede cancelar una orden ya terminada' })
-  if (orden.estado === 'cancelada') return res.status(400).json({ error: 'Esta orden ya está cancelada' })
-  const ahora = new Date().toISOString()
-  db.prepare("UPDATE ordenes_produccion SET estado = 'cancelada', actualizado = ? WHERE id = ?").run(ahora, orden.id)
-  res.json(ordenProduccionSalida(db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(orden.id)))
-})
+
 
 // Chequeo de material (MRP ligero preventivo): dada una lista de procesos y una
 // cantidad, calcula cuánto material se necesita y si el stock actual alcanza.
@@ -1921,7 +1834,25 @@ app.post('/api/produccion/chequeo-material', permisoAnyRequired([
   ['gestion-produccion', 'ver'],
   ['gestion-produccion', 'crear'],
 ]), (req, res) => {
-  const { procesos, procesoId, cantidad, colorId } = req.body
+  const { procesos, procesoId, cantidad, colorId, colorDiferido } = req.body
+  if (req.body.ordenId) {
+    const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(req.body.ordenId)
+    if (!orden) return res.status(404).json({ error: 'Orden no encontrada' })
+    const paso = leerPlan(orden).find((p) => p.id === Number(procesoId))
+    if (!paso) return res.status(400).json({ error: 'Proceso ajeno al plan guardado.' })
+    const cantidades = new Map(), avisosColor = []
+    for (const r of paso.materiales) {
+      if (!r.materialId) { avisosColor.push(`Material sin definir: ${r.nombre}`); continue }
+      const actual = cantidades.get(r.materialId) || { materialId: r.materialId, materialNombre: r.nombre, unidad: r.unidad, requerido: 0 }
+      actual.requerido += r.cantidad * (Number(cantidad) || 0)
+      cantidades.set(r.materialId, actual)
+    }
+    const items = [...cantidades.values()].map((r) => {
+      const stockActual = db.prepare('SELECT stock FROM materiales WHERE id = ?').get(r.materialId)?.stock || 0
+      return { ...r, stockActual, faltante: Math.max(0, r.requerido - stockActual) }
+    })
+    return res.json({ items, avisosColor, hayFaltantes: avisosColor.length > 0 || items.some((i) => i.faltante > 0) })
+  }
   const cant = Number(cantidad) || 0
   const ids = procesos && Array.isArray(procesos) ? procesos : (procesoId ? [procesoId] : [])
   if (ids.length === 0 || !(cant > 0)) {
@@ -1932,12 +1863,21 @@ app.post('/api/produccion/chequeo-material', permisoAnyRequired([
   // Las líneas dependientes de color se resuelven al material concreto del color dado.
   const requeridoPorMaterial = new Map()
   const avisosColor = []
+  const pendientesPorColor = new Map()
   for (const pid of ids) {
     for (const item of materialesDeProceso(pid)) {
       let materialId = item.materialId
       let materialNombre = item.materialNombre
       let unidad = item.unidad
       if (item.porColor) {
+        if (colorDiferido === true && !colorId) {
+          const familia = item.familia
+          const unidades = db.prepare('SELECT DISTINCT unidad FROM materiales WHERE familia = ?').all(familia)
+          const pendiente = pendientesPorColor.get(familia) || { familia, materialNombre: `${familia} (según color)`, unidad: unidades.length === 1 ? unidades[0].unidad : '', requerido: 0 }
+          pendiente.requerido += (Number(item.cantidad) || 0) * cant
+          pendientesPorColor.set(familia, pendiente)
+          continue
+        }
         const mat = resolverMaterialPorColor(item.familia, colorId)
         if (!mat) {
           avisosColor.push(`Falta definir el material de "${item.familia}" para el color elegido`)
@@ -1958,7 +1898,8 @@ app.post('/api/produccion/chequeo-material', permisoAnyRequired([
     return { materialId, materialNombre: r.materialNombre, unidad: r.unidad, requerido: r.requerido, stockActual, faltante }
   }).sort((a, b) => a.materialNombre.localeCompare(b.materialNombre))
 
-  res.json({ items, hayFaltantes: items.some((i) => i.faltante > 0), avisosColor })
+  res.json({ items, hayFaltantes: items.some((i) => i.faltante > 0), avisosColor,
+    pendientesColor: [...pendientesPorColor.values()].sort((a, b) => a.familia.localeCompare(b.familia)) })
 })
 
 app.delete('/api/ordenes-produccion/:id', permisoRequired('gestion-produccion', 'eliminar'), (req, res) => {
@@ -1987,217 +1928,6 @@ app.get('/api/tareas-produccion', permisoAnyRequired([
   const where = cond.length ? ` WHERE ${cond.join(' AND ')}` : ''
   const rows = db.prepare(`SELECT * FROM tareas_produccion${where} ORDER BY creado DESC, id DESC`).all(...params)
   res.json(rows.map(tareaProduccionSalida))
-})
-
-app.post('/api/tareas-produccion', permisoRequired('gestion-produccion', 'crear'), (req, res) => {
-  const { empleadoId, productoId, procesoId, cantidad, comentario, ordenProduccionId } = req.body
-  if (!empleadoId) return res.status(400).json({ error: 'Selecciona un empleado' })
-  const cant = Number(cantidad) || 0
-  if (!(cant > 0)) return res.status(400).json({ error: 'Indica una cantidad mayor a 0' })
-
-  const producto = productoId ? db.prepare('SELECT * FROM productos WHERE id = ?').get(productoId) : null
-  const proceso = procesoId ? db.prepare('SELECT * FROM procesos WHERE id = ?').get(procesoId) : null
-  const orden = ordenProduccionId ? db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(ordenProduccionId) : null
-  const ahora = new Date().toISOString()
-
-  // Un mismo proceso no se puede repetir dentro de la misma orden. Se compara por
-  // nombre (no por proceso_id) porque al editar un producto los procesos se borran
-  // y reinsertan con ids nuevos, así que el id no es estable entre ediciones.
-  if (orden && proceso) {
-    const yaExiste = db
-      .prepare('SELECT 1 FROM tareas_produccion WHERE orden_produccion_id = ? AND LOWER(proceso_nombre) = LOWER(?) LIMIT 1')
-      .get(orden.id, proceso.nombre)
-    if (yaExiste) {
-      return res.status(400).json({ error: `El proceso "${proceso.nombre}" ya está en esta orden` })
-    }
-  }
-
-  // Cronología obligatoria: los procesos de un producto tienen un orden de
-  // fabricación (el orden en que se definieron, ej: Corte → Reengrese → Armado →
-  // ...). No se puede registrar un proceso si alguno anterior en esa secuencia
-  // todavía no está en la orden y terminado — evita saltarse pasos del taller.
-  if (orden && proceso && proceso.producto_id) {
-    const secuencia = db.prepare('SELECT nombre FROM procesos WHERE producto_id = ? ORDER BY id ASC').all(proceso.producto_id)
-    const idx = secuencia.findIndex((p) => p.nombre.toLowerCase() === proceso.nombre.toLowerCase())
-    if (idx > 0) {
-      const anteriores = secuencia.slice(0, idx)
-      const tareasOrden = db.prepare('SELECT proceso_nombre, estado FROM tareas_produccion WHERE orden_produccion_id = ?').all(orden.id)
-      const faltantes = anteriores.filter((p) => {
-        const t = tareasOrden.find((x) => (x.proceso_nombre || '').toLowerCase() === p.nombre.toLowerCase())
-        return !t || t.estado !== 'terminada'
-      })
-      if (faltantes.length > 0) {
-        return res.status(400).json({ error: `Antes de "${proceso.nombre}" hay que terminar: ${faltantes.map((p) => p.nombre).join(', ')}` })
-      }
-    }
-  }
-
-  const avisos = []
-  const crear = db.transaction(() => {
-    const r = db.prepare(
-      `INSERT INTO tareas_produccion (empleado_id, producto_id, proceso_id, producto_nombre, proceso_nombre, cantidad, progreso, estado, comentario, orden_produccion_id, creado, actualizado)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 'pendiente', ?, ?, ?, ?)`
-    ).run(
-      empleadoId,
-      productoId || null,
-      procesoId || null,
-      producto?.nombre || '',
-      proceso?.nombre || '',
-      cant,
-      comentario || '',
-      orden?.id || null,
-      ahora,
-      ahora,
-    )
-    const tareaId = r.lastInsertRowid
-
-    // Agregar trabajo a una orden ya terminada la reabre; si estaba pendiente
-    // (sin trabajo aún) pasa a en_progreso.
-    if (orden && orden.estado !== 'en_progreso') {
-      // Si estaba terminada y ya había abastecido stock del producto, se revierte
-      // porque la orden vuelve a estar en curso (se volverá a abastecer al terminarla).
-      if (orden.estado === 'terminada') revertirStockProducto(orden)
-      db.prepare("UPDATE ordenes_produccion SET estado = 'en_progreso', actualizado = ? WHERE id = ?").run(ahora, orden.id)
-    }
-
-    // Descuenta stock según la receta del proceso (si tiene una definida).
-    // Las líneas dependientes de color usan el material del color de la orden.
-    if (proceso) {
-      const colorOrdenId = orden?.variante_id
-        ? db.prepare('SELECT color_id FROM producto_variantes WHERE id = ?').get(orden.variante_id)?.color_id
-        : null
-      const receta = materialesDeProceso(proceso.id)
-      for (const item of receta) {
-        let material
-        if (item.porColor) {
-          material = resolverMaterialPorColor(item.familia, colorOrdenId)
-          if (!material) {
-            avisos.push(`No hay material de "${item.familia}" para el color de la orden; no se descontó`)
-            continue
-          }
-        } else {
-          material = db.prepare('SELECT * FROM materiales WHERE id = ?').get(item.materialId)
-        }
-        if (!material) continue
-        const cantidadRequerida = item.cantidad * cant
-        const nuevoStock = material.stock - cantidadRequerida
-        db.prepare('UPDATE materiales SET stock = ? WHERE id = ?').run(nuevoStock, material.id)
-        db.prepare(
-          `INSERT INTO material_movimientos (material_id, tipo, cantidad, costo_unitario, fecha, descripcion, tarea_produccion_id)
-           VALUES (?, 'salida', ?, ?, ?, ?, ?)`
-        ).run(
-          material.id,
-          cantidadRequerida,
-          material.costo_unitario,
-          ahora,
-          `Producción: ${producto?.nombre || ''} — ${proceso.nombre}`,
-          tareaId,
-        )
-        if (nuevoStock < 0) {
-          avisos.push(`${material.nombre}: stock insuficiente, quedó en ${nuevoStock} ${material.unidad}`)
-        }
-      }
-    }
-
-    return tareaId
-  })
-  const tareaId = crear()
-  res.json({
-    ...tareaProduccionSalida(db.prepare('SELECT * FROM tareas_produccion WHERE id = ?').get(tareaId)),
-    avisos,
-  })
-})
-
-app.put('/api/tareas-produccion/:id', permisoRequired('gestion-produccion', 'editar'), (req, res) => {
-  const tarea = db.prepare('SELECT * FROM tareas_produccion WHERE id = ?').get(req.params.id)
-  if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' })
-
-  const { progreso, comentario, estado, cantidad, motivoMerma, empleadoId } = req.body
-  const nuevoProgreso = progreso == null ? tarea.progreso : Math.max(0, Math.min(100, Math.round(Number(progreso) || 0)))
-  const nuevoComentario = comentario == null ? tarea.comentario : String(comentario)
-  const nuevaCantidad = cantidad == null ? tarea.cantidad : Math.max(0, Number(cantidad) || 0)
-  const nuevoMotivoMerma = motivoMerma == null ? tarea.motivo_merma : String(motivoMerma)
-
-  // Reasignar empleado: no cambia materiales ni mano de obra ya calculada de otros
-  // procesos, solo a quién se le atribuye el pago de esta tarea en adelante.
-  let nuevoEmpleadoId = tarea.empleado_id
-  if (empleadoId != null) {
-    const empleado = db.prepare('SELECT id FROM empleados WHERE id = ?').get(empleadoId)
-    if (!empleado) return res.status(400).json({ error: 'Empleado no encontrado' })
-    nuevoEmpleadoId = empleado.id
-  }
-
-  let nuevoEstado = estado || tarea.estado
-  if (!estado && tarea.estado !== 'terminada') {
-    if (nuevoProgreso >= 100) nuevoEstado = 'terminada'
-    else if (nuevoProgreso > 0) nuevoEstado = 'en_progreso'
-    else nuevoEstado = 'pendiente'
-  }
-
-  // Tiempos reales: inicio_real se marca la primera vez que sale de "pendiente"
-  // (no se vuelve a tocar después); fin_real se marca al llegar a "terminada" y se
-  // limpia si se reabre (vuelve a pendiente/en_progreso), para que el timer siga.
-  let nuevoInicioReal = tarea.inicio_real
-  let nuevoFinReal = tarea.fin_real
-  const ahora = new Date().toISOString()
-  if (nuevoEstado !== 'pendiente' && !nuevoInicioReal) nuevoInicioReal = ahora
-  if (nuevoEstado === 'terminada' && !nuevoFinReal) nuevoFinReal = ahora
-  if (nuevoEstado !== 'terminada' && nuevoFinReal) nuevoFinReal = null
-
-  const tx = db.transaction(() => {
-    db.prepare('UPDATE tareas_produccion SET progreso = ?, comentario = ?, estado = ?, cantidad = ?, motivo_merma = ?, empleado_id = ?, inicio_real = ?, fin_real = ?, actualizado = ? WHERE id = ?')
-      .run(nuevoProgreso, nuevoComentario, nuevoEstado, nuevaCantidad, nuevoMotivoMerma, nuevoEmpleadoId, nuevoInicioReal, nuevoFinReal, ahora, tarea.id)
-
-    const cambioProgreso = nuevoProgreso !== tarea.progreso
-    const cambioComentario = nuevoComentario !== (tarea.comentario || '')
-    const cambioEmpleado = nuevoEmpleadoId !== tarea.empleado_id
-    if (cambioProgreso || cambioComentario || cambioEmpleado) {
-      insertTareaProduccionHistorial.run(
-        tarea.id,
-        req.usuario || '',
-        tarea.progreso,
-        nuevoProgreso,
-        cambioEmpleado
-          ? `Reasignado a ${db.prepare('SELECT nombre FROM empleados WHERE id = ?').get(nuevoEmpleadoId)?.nombre || '—'}${cambioComentario ? ' — ' + nuevoComentario : ''}`
-          : (cambioComentario ? nuevoComentario : null),
-        ahora,
-      )
-    }
-
-    // Si la cantidad cambió y la orden ya estaba terminada (ya abasteció stock),
-    // resincroniza: cantidadAbastecerOrden() vuelve a leer la última tarea (con el
-    // valor nuevo) y abastecerStockProducto() aplica solo el delta contra lo previo.
-    // Sin esto, editar la cantidad de la última tarea de una orden cerrada dejaba el
-    // stock del producto desalineado con la producción real.
-    if (nuevaCantidad !== tarea.cantidad && tarea.orden_produccion_id) {
-      const orden = db.prepare('SELECT * FROM ordenes_produccion WHERE id = ?').get(tarea.orden_produccion_id)
-      if (orden && orden.estado === 'terminada') abastecerStockProducto(orden)
-    }
-  })
-  tx()
-  res.json(tareaProduccionSalida(db.prepare('SELECT * FROM tareas_produccion WHERE id = ?').get(tarea.id)))
-})
-
-app.post('/api/tareas-produccion/:id/terminar', permisoRequired('gestion-produccion', 'editar'), (req, res) => {
-  const tarea = db.prepare('SELECT * FROM tareas_produccion WHERE id = ?').get(req.params.id)
-  if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' })
-
-  const ahora = new Date().toISOString()
-  const inicioReal = tarea.inicio_real || ahora
-  const tx = db.transaction(() => {
-    db.prepare("UPDATE tareas_produccion SET progreso = 100, estado = 'terminada', inicio_real = ?, fin_real = ?, actualizado = ? WHERE id = ?")
-      .run(inicioReal, ahora, ahora, tarea.id)
-    insertTareaProduccionHistorial.run(tarea.id, req.usuario || '', tarea.progreso, 100, null, ahora)
-  })
-  tx()
-  res.json(tareaProduccionSalida(db.prepare('SELECT * FROM tareas_produccion WHERE id = ?').get(tarea.id)))
-})
-
-app.delete('/api/tareas-produccion/:id', permisoRequired('gestion-produccion', 'eliminar'), (req, res) => {
-  const tarea = db.prepare('SELECT id FROM tareas_produccion WHERE id = ?').get(req.params.id)
-  if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' })
-  db.prepare('DELETE FROM tareas_produccion WHERE id = ?').run(req.params.id)
-  res.json({ ok: true })
 })
 
 app.get('/api/tareas-produccion/:id/historial', permisoRequired('gestion-produccion', 'ver'), (req, res) => {
@@ -2235,20 +1965,22 @@ app.get('/api/produccion/dashboard', permisoAnyRequired([
       estado: o.estado,
     }))
 
-  // Unidades producidas y costo real del mes (órdenes terminadas este mes)
-  let unidadesMes = 0
+  // Las recepciones parciales también son producción disponible, sin cerrar la orden.
+  const produccionMes = db.prepare(`SELECT pm.producto_id, p.nombre AS producto, SUM(pm.cantidad) AS unidades
+    FROM producto_movimientos pm LEFT JOIN productos p ON p.id = pm.producto_id
+    WHERE pm.tipo = 'produccion' AND substr(pm.fecha, 1, 7) = ? GROUP BY pm.producto_id`).all(mes)
+  const unidadesMes = produccionMes.reduce((s, p) => s + p.unidades, 0)
   let costoRealMes = 0
   for (const o of terminadasMes) {
-    unidadesMes += o.costoReal.producidas
     costoRealMes += o.costoReal.total
   }
 
-  // Merma promedio de las órdenes terminadas del mes (con ≥2 procesos)
+  // Merma desde lo recibido al primer proceso, incluso si solo existe una etapa.
   const mermas = terminadasMes
-    .filter((o) => o.tareas.length >= 2)
+    .filter((o) => o.tareas.length >= 1)
     .map((o) => {
-      const ini = Number(o.tareas[0].cantidad) || 0
-      const fin = Number(o.tareas[o.tareas.length - 1].cantidad) || 0
+      const ini = o.seguimientoVersion === 2 ? o.cantidad : Number(o.tareas[0].cantidadEntrada ?? o.tareas[0].cantidad) || 0
+      const fin = o.seguimientoVersion === 2 ? o.costoReal.producidas : Number(o.tareas[o.tareas.length - 1].cantidad) || 0
       return ini > 0 ? ((ini - fin) / ini) * 100 : 0
     })
   const mermaPromedio = mermas.length ? mermas.reduce((s, m) => s + m, 0) / mermas.length : 0
@@ -2268,13 +2000,7 @@ app.get('/api/produccion/dashboard', permisoAnyRequired([
     .sort((a, b) => b.tareas - a.tareas)
 
   // Unidades producidas por producto (mes)
-  const porProductoMap = {}
-  for (const o of terminadasMes) {
-    const key = o.productoNombre || '(sin producto)'
-    porProductoMap[key] = (porProductoMap[key] || 0) + o.costoReal.producidas
-  }
-  const unidadesPorProducto = Object.entries(porProductoMap)
-    .map(([producto, unidades]) => ({ producto, unidades }))
+  const unidadesPorProducto = produccionMes.map((p) => ({ producto: p.producto || '(sin producto)', unidades: p.unidades }))
     .sort((a, b) => b.unidades - a.unidades)
 
   res.json({

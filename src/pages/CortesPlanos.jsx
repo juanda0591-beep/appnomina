@@ -52,6 +52,7 @@ export default function CortesPlanos() {
   const [seleccionado, setSeleccionado] = useState(null), [formato, setFormato] = useState('a4')
   const [generadorKey, setGeneradorKey] = useState(0)
   const [generadorSucio, setGeneradorSucio] = useState(false)
+  const [inicioLibre, setInicioLibre] = useState(false)
   const [vistaPlano, setVistaPlano] = useState('corte')
   const solicitud = useRef(0), cargando = useRef(null)
   const firma = JSON.stringify(proyecto), firmaDocumento = JSON.stringify(historial.actual)
@@ -85,7 +86,7 @@ export default function CortesPlanos() {
     if (!(await permitirCambio())) return
     solicitud.current++; cargando.current?.abort(); setCargandoProducto(false)
     dispatch({ tipo: 'abrir', valor: documentoNuevo() }); setGuardado(null); setCalculo(null)
-    setError(''); setHoja(0); setModo('despiece'); setGeneradorKey((n) => n + 1); setGeneradorSucio(false)
+    setError(''); setHoja(0); setModo('despiece'); setInicioLibre(false); setGeneradorKey((n) => n + 1); setGeneradorSucio(false)
   }
   const elegirProducto = async (id) => {
     if ((proyecto.piezas.length || generadorSucio) && !(await confirmar('Se reemplazara el despiece por el del producto elegido.', { titulo: 'Cambiar producto', textoOk: 'Continuar', peligro: false }))) return
@@ -191,7 +192,7 @@ export default function CortesPlanos() {
   const cambiarModo = async (siguiente) => {
     if (siguiente === modo) return
     if (generadorSucio && !(await confirmar('Genera el despiece para aplicar las medidas. Continuar descartara los cambios del generador.', { titulo: 'Cambios por aplicar', textoOk: 'Descartar cambios' }))) return
-    setGeneradorSucio(false); setModo(siguiente)
+    setGeneradorSucio(false); setInicioLibre(false); setModo(siguiente)
   }
 
   return <div className="cortes-app">
@@ -231,7 +232,7 @@ export default function CortesPlanos() {
           {modo !== 'libre' && <button className="corte-button" onClick={() => cambiarProyecto((p) => ({ ...p, diseno: null, piezas: [...p.piezas, piezaNueva(p.piezas)] }))} disabled={modo !== 'despiece'}><Plus size={16} />Agregar pieza</button>}
           {proyecto.productoId && puede('cortes-planos', 'editar') && <button className="corte-button" onClick={guardarDespiece} disabled={!proyecto.piezas.length || modo !== 'despiece'}><Save size={16} />Guardar en producto</button>}
         </div></div>
-        {modo === 'libre' ? <Suspense fallback={<p>Cargando diseño libre...</p>}><DisenoLibre key={generadorKey} proyecto={proyecto} onCambiar={(p) => cambiarProyecto(() => p)} onDespiece={() => { setModo('despiece'); setVistaPlano('corte') }}
+        {modo === 'libre' ? <Suspense fallback={<p>Cargando diseño libre...</p>}><DisenoLibre key={generadorKey} proyecto={proyecto} iniciarMueble={inicioLibre} onCambiar={(p) => cambiarProyecto(() => p)} onDespiece={() => { setModo('despiece'); setVistaPlano('corte') }}
           puedeDeshacer={!!historial.pasado.length && !ocupado && !cargandoProducto} puedeRehacer={!!historial.futuro.length && !ocupado && !cargandoProducto} puedeGuardar={puedeGuardar && !ocupado && !cargandoProducto}
           onDeshacer={() => { solicitud.current++; dispatch({ tipo: 'undo' }) }} onRehacer={() => { solicitud.current++; dispatch({ tipo: 'redo' }) }} onGuardar={puedeGuardar ? () => guardar() : undefined}/></Suspense> : modo === 'generador' ? <GeneradorDespiece key={generadorKey} espesorInicial={proyecto.lamina.espesor} disenoInicial={proyecto.diseno} onModificar={() => { setCalculo(null); setGeneradorSucio(true) }} onGenerar={aplicarGenerado} /> : <>
           <div className="table-wrap"><table className="table corte-pieces"><thead><tr><th>Codigo</th><th>Pieza / MDF</th><th>Ancho (cm)</th><th>Alto (cm)</th><th>Cantidad</th><th>Rotacion</th><th>Cantos</th><th></th></tr></thead>
@@ -251,7 +252,9 @@ export default function CortesPlanos() {
               <td><Herramienta icono={Copy} titulo={`Duplicar ${p.codigo}`} onClick={() => cambiarProyecto((prev) => ({ ...prev, diseno: null, piezas: [...prev.piezas, { ...p, codigo: codigoNuevo(prev.piezas) }] }))} />
                 <Herramienta icono={Trash2} titulo={`Eliminar ${p.codigo}`} onClick={() => cambiarProyecto((prev) => ({ ...prev, diseno: null, montajeManual: (prev.montajeManual || []).filter((m) => m.codigo !== p.codigo), piezas: prev.piezas.filter((pieza) => pieza.codigo !== p.codigo) }))} /></td>
             </tr>)}</tbody></table></div>
-          {!proyecto.piezas.length && <div className="corte-empty">Sin piezas</div>}
+          {!proyecto.piezas.length && <div className="corte-inicio"><div><h3>Empieza por dibujar tu mueble</h3><p>Indica ancho, alto y fondo. La estructura se arma en 3D y después puedes mover piezas o pulsar sus medidas para cambiarlas.</p></div>
+            <button type="button" className="corte-button primary" onClick={() => { setInicioLibre(true); setModo('libre') }}>Crear mueble en 3D</button>
+          </div>}
         </>}
 
       </section>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PageHeader } from '../components/erpUI.jsx'
 import { confirmar, notify } from '../utils/notify.js'
 import { formatCOP } from '../utils/format.js'
 import './PortalMayorista.css'
@@ -140,8 +141,8 @@ export default function PortalMayorista() {
     }, 'Ficha del catálogo guardada')
   }
   const pendientes = cuentas.filter((c) => c.estado === 'pendiente').length
-  return <div className="portal-admin">
-    <div className="page-header"><div><h2>Portal mayorista</h2><p className="muted">Administra el acceso de tus clientes y la colección que pueden pedir.</p></div><a className="btn-primary" href="/catalogo/" target="_blank" rel="noreferrer">Abrir catálogo ↗</a></div>
+  return <div className="portal-admin module-shell">
+    <PageHeader title="Portal mayorista" section="COMERCIAL" description="Administra el acceso de tus clientes y los productos publicados en el catálogo." actions={<a className="btn-primary" href="/catalogo/" target="_blank" rel="noreferrer">Abrir catálogo ↗</a>} />
     <div className="pm-metricas"><div><strong>{pendientes}</strong><span>Solicitudes pendientes</span></div><div><strong>{cuentas.filter((c) => c.estado === 'aprobado').length}</strong><span>Clientes habilitados</span></div><div><strong>{productos.filter((p) => p.publicado).length}</strong><span>Productos publicados</span></div></div>
     <div className="pm-tabs" role="group" aria-label="Secciones del portal">{[['cuentas', `Clientes y solicitudes (${pendientes})`], ['productos', 'Catálogo y fotografías'], ['config', 'Presentación'], ['whatsapp', 'WhatsApp']].map(([k, v]) => <button className={tab === k ? 'btn-primary' : 'btn-secondary'} key={k} onClick={() => { setTab(k); setBusqueda('') }}>{v}</button>)}<button className="btn-secondary" disabled={ocupado} onClick={() => ejecutar(async () => {})}>Actualizar</button></div>
     {error && <p className="banner error" role="alert">{error}</p>}{cargando && <p role="status">Cargando portal…</p>}

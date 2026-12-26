@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog, ActionIcon } from '../components/erpUI.jsx'
 import { useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -101,7 +102,7 @@ export default function Prestamos() {
   if (cargando) {
     return (
       <div>
-        <h2>💵 Préstamos</h2>
+        <PageHeader title="Préstamos" section="NÓMINA Y EQUIPO" description="Revisa anticipos, abonos y descuentos aplicados en los pagos de nómina." />
         <div className="banner">Cargando préstamos...</div>
       </div>
     )
@@ -111,20 +112,16 @@ export default function Prestamos() {
   const totalSaldo = prestamos.reduce((s, p) => s + p.saldo, 0)
 
   return (
-    <div>
-      <h2>💵 Préstamos</h2>
-      <p className="muted">
-        Registra los préstamos. Puedes abonarlos directamente con el botón 💰 o descontarlos
-        automáticamente cuando aplicas un descuento en el pago de nómina.
-      </p>
-
-      {puedeCrear && (
+    <div className="module-shell module-prestamos">
+      <PageHeader title="Préstamos" section="NÓMINA Y EQUIPO" description="Revisa anticipos, abonos y descuentos aplicados en los pagos de nómina." actions={puedeCrear && (
         <div className="form-actions">
           <button type="button" className="btn-primary" onClick={() => setFormAbierto(true)}>
             + Nuevo préstamo
           </button>
         </div>
-      )}
+      )} />
+
+
 
       <div className="card">
         <h3>Préstamos registrados</h3>
@@ -139,7 +136,7 @@ export default function Prestamos() {
         )}
         {prestamos.length > 0 && (
           <div className="table-wrap">
-          <table className="table">
+          <ResponsiveTable className="table">
             <thead>
               <tr>
                 <th>Empleado</th>
@@ -168,8 +165,7 @@ export default function Prestamos() {
                           aria-label="Abonar"
                           onClick={() => abrirFormularioAbono(p)}
                         >
-                          💰
-                        </button>
+                          <ActionIcon name="money" /></button>
                       )}
                       {puedeEliminar && (
                         <button
@@ -194,7 +190,7 @@ export default function Prestamos() {
                 )
               })}
             </tbody>
-          </table>
+          </ResponsiveTable>
           </div>
         )}
       </div>
@@ -202,13 +198,12 @@ export default function Prestamos() {
       {formAbierto && (
         <>
           <div className="overlay" onClick={resetForm} />
-          <div className="modal">
-            <h3>Nuevo préstamo</h3>
-            <form onSubmit={handleSubmit}>
+          <FormDialog className="" title={<>Nuevo préstamo</>} onClose={resetForm} onSubmit={handleSubmit}><div className="module-dialog-body">
+
               <div className="row">
                 <div style={{ flex: 2 }}>
-                  <label>Empleado</label>
-                  <select value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)}>
+                  <label htmlFor="field-prestamos-2">Empleado</label>
+                  <select id="field-prestamos-2" value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)}>
                     <option value="">— Seleccionar —</option>
                     {empleados.filter((emp) => emp.activo).map((emp) => (
                       <option key={emp.id} value={emp.id}>{emp.nombre}</option>
@@ -216,45 +211,42 @@ export default function Prestamos() {
                   </select>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Monto prestado</label>
-                  <input type="number" min="0" step="any" value={monto} onChange={(e) => setMonto(e.target.value)} />
+                  <label htmlFor="field-prestamos-3">Monto prestado</label>
+                  <input id="field-prestamos-3" type="number" min="0" step="any" value={monto} onChange={(e) => setMonto(e.target.value)} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Fecha</label>
-                  <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+                  <label htmlFor="field-prestamos-4">Fecha</label>
+                  <input id="field-prestamos-4" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
                 </div>
               </div>
-              <label>Descripción (opcional)</label>
-              <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ej: Adelanto quincena" />
+              <label htmlFor="field-prestamos-1">Descripción (opcional)</label>
+              <input id="field-prestamos-1" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ej: Adelanto quincena" />
 
               {empleados.length === 0 && (
                 <p className="muted small">Primero agrega empleados en la sección Empleados.</p>
               )}
 
-              <div className="form-actions">
+              </div><div className="module-dialog-footer"><div className="form-actions">
                 <button type="submit" className="btn-primary">Registrar préstamo</button>
                 <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
-              </div>
-            </form>
-          </div>
+              </div></div></FormDialog>
         </>
       )}
 
       {abonoAbierto && (
         <>
           <div className="overlay" onClick={cerrarFormularioAbono} />
-          <div className="modal">
-            <h3>Abonar a préstamo</h3>
+          <FormDialog className="" title={<>Abonar a préstamo</>} onClose={cerrarFormularioAbono} onSubmit={handleAbonar}><div className="module-dialog-body">
             <div className="banner" style={{ marginBottom: 16 }}>
               <strong>Empleado:</strong> {getEmpleado(abonoAbierto.empleado_id)?.nombre || '— (empleado eliminado)'}<br />
               <strong>Préstamo original:</strong> {formatCOP(abonoAbierto.monto)}<br />
               <strong>Saldo pendiente:</strong> {formatCOP(abonoAbierto.saldo)}
             </div>
-            <form onSubmit={handleAbonar}>
+
               <div className="row">
                 <div style={{ flex: 1 }}>
-                  <label>Monto del abono</label>
-                  <input
+                  <label htmlFor="field-prestamos-6">Monto del abono</label>
+                  <input id="field-prestamos-6"
                     type="number"
                     min="0"
                     step="any"
@@ -265,19 +257,17 @@ export default function Prestamos() {
                   />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Fecha</label>
-                  <input type="date" value={fechaAbono} onChange={(e) => setFechaAbono(e.target.value)} />
+                  <label htmlFor="field-prestamos-7">Fecha</label>
+                  <input id="field-prestamos-7" type="date" value={fechaAbono} onChange={(e) => setFechaAbono(e.target.value)} />
                 </div>
               </div>
-              <label>Descripción (opcional)</label>
-              <input value={descripcionAbono} onChange={(e) => setDescripcionAbono(e.target.value)} placeholder="Ej: Abono voluntario" />
+              <label htmlFor="field-prestamos-5">Descripción (opcional)</label>
+              <input id="field-prestamos-5" value={descripcionAbono} onChange={(e) => setDescripcionAbono(e.target.value)} placeholder="Ej: Abono voluntario" />
 
-              <div className="form-actions">
+              </div><div className="module-dialog-footer"><div className="form-actions">
                 <button type="submit" className="btn-primary">Registrar abono</button>
                 <button type="button" className="btn-secondary" onClick={cerrarFormularioAbono}>Cancelar</button>
-              </div>
-            </form>
-          </div>
+              </div></div></FormDialog>
         </>
       )}
     </div>

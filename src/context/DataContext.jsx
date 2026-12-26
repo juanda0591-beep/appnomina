@@ -92,9 +92,6 @@ export function DataProvider({ children }) {
   const deleteProducto = async (id) => {
     await http(`/productos/${id}`, { method: 'DELETE' })
   }
-  const registrarEntradaProducto = async (id, entrada) => {
-    return await http(`/productos/${id}/entrada`, { method: 'POST', body: JSON.stringify(entrada) })
-  }
   const getProductoMovimientos = (id) => http(`/productos/${id}/movimientos`)
 
   // Variantes (colores) de un producto
@@ -320,9 +317,10 @@ export function DataProvider({ children }) {
   const cambiarEstadoOrden = async (id, estado) => {
     return await http(`/ordenes-produccion/${id}/estado`, { method: 'POST', body: JSON.stringify({ estado }) })
   }
-  const cancelarOrdenProduccion = async (id) => {
-    return await http(`/ordenes-produccion/${id}/cancelar`, { method: 'POST' })
+  const cancelarOrdenProduccion = async (id, motivo) => {
+    return await http(`/ordenes-produccion/${id}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) })
   }
+  const reabrirOrdenProduccion = (id, motivo) => http(`/ordenes-produccion/${id}/reabrir`, { method: 'POST', body: JSON.stringify({ motivo }) })
   const chequearMaterialOrden = (params) =>
     http('/produccion/chequeo-material', { method: 'POST', body: JSON.stringify(params) })
   const getUnidadesOrden = (id) => http(`/ordenes-produccion/${id}/unidades`)
@@ -378,7 +376,6 @@ export function DataProvider({ children }) {
     addProducto,
     updateProducto,
     deleteProducto,
-    registrarEntradaProducto,
     getProductoMovimientos,
     addVariante,
     updateVariante,
@@ -458,6 +455,7 @@ export function DataProvider({ children }) {
     deleteOrdenProduccion,
     cambiarEstadoOrden,
     cancelarOrdenProduccion,
+    reabrirOrdenProduccion,
     addMaterial,
     updateMaterial,
     deleteMaterial,

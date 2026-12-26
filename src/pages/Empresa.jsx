@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/erpUI.jsx'
 import { useEffect, useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -100,43 +101,39 @@ export default function Empresa() {
   if (cargando) {
     return (
       <div>
-        <h2>🏢 Datos de la empresa</h2>
+        <PageHeader title="Datos de la empresa" section="CONFIGURACIÓN" description="Configura los datos comerciales, el logo y la firma de los comprobantes." />
         <div className="banner">Cargando datos de la empresa...</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>🏢 Datos de la empresa</h2>
-      <p className="muted">
-        Esta información (y el logo) aparecerá en el encabezado de todos los PDF para
-        que los comprobantes se vean profesionales.
-      </p>
+    <div className="module-shell module-empresa">
+      <PageHeader title="Datos de la empresa" section="CONFIGURACIÓN" description="Configura los datos comerciales, el logo y la firma de los comprobantes." />
 
       <form className="card" onSubmit={handleSubmit}>
         <div className="row">
           <div style={{ flex: 2 }}>
-            <label>Nombre de la empresa</label>
-            <input value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Muebles El Roble" />
+            <label htmlFor="field-empresa-2">Nombre de la empresa</label>
+            <input id="field-empresa-2" value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Muebles El Roble" />
           </div>
           <div style={{ flex: 1 }}>
-            <label>NIT / Identificación</label>
-            <input value={form.nit} onChange={(e) => setField('nit', e.target.value)} placeholder="Ej: 900.123.456-7" />
+            <label htmlFor="field-empresa-3">NIT / Identificación</label>
+            <input id="field-empresa-3" value={form.nit} onChange={(e) => setField('nit', e.target.value)} placeholder="Ej: 900.123.456-7" />
           </div>
         </div>
 
-        <label>Dirección</label>
-        <input value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Ej: Calle 10 # 20-30, Bogotá" />
+        <label htmlFor="field-empresa-1">Dirección</label>
+        <input id="field-empresa-1" value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Ej: Calle 10 # 20-30, Bogotá" />
 
         <div className="row">
           <div style={{ flex: 1 }}>
-            <label>Teléfono</label>
-            <input value={form.telefono} onChange={(e) => setField('telefono', e.target.value)} placeholder="Ej: 310 555 5555" />
+            <label htmlFor="field-empresa-4">Teléfono</label>
+            <input id="field-empresa-4" value={form.telefono} onChange={(e) => setField('telefono', e.target.value)} placeholder="Ej: 310 555 5555" />
           </div>
           <div style={{ flex: 1 }}>
-            <label>Correo</label>
-            <input type="email" value={form.correo} onChange={(e) => setField('correo', e.target.value)} placeholder="Ej: contacto@empresa.com" />
+            <label htmlFor="field-empresa-5">Correo</label>
+            <input id="field-empresa-5" type="email" value={form.correo} onChange={(e) => setField('correo', e.target.value)} placeholder="Ej: contacto@empresa.com" />
           </div>
         </div>
 
@@ -168,7 +165,7 @@ export default function Empresa() {
       </form>
 
       <div className="card">
-        <h3>✍️ Firma del representante</h3>
+        <h3>Firma del representante</h3>
         <p className="muted small">
           Dibuja la firma con el dedo (desde el móvil) o el mouse. Se guarda como imagen
           y queda impresa en los PDF donde aparece "Firma del representante".

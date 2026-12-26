@@ -211,6 +211,15 @@ export function permisoRequired(pagina, accion) {
     const user = db.prepare('SELECT permisos FROM usuarios WHERE username = ?').get(req.usuario)
     if (!user) return res.status(401).json({ error: 'Usuario no autorizado' })
     const permisos = parsePermisos(user?.permisos)
+    if (pagina === 'gestion-produccion' && ['materiales', 'recepcionar'].includes(accion) && permisos?.[pagina]?.[accion] !== true) {
+      return res.status(403).json({ error: 'No tienes el permiso necesario para gestionar materiales o recibir terminados.' })
+    }
+    if (pagina === 'productos' && accion === 'apertura' && permisos?.productos?.apertura !== true) {
+      return res.status(403).json({ error: 'No tienes el permiso Apertura de inventario.' })
+    }
+    if (pagina === 'productos' && accion === 'inventario') {
+      return res.status(403).json({ error: 'Las entradas manuales de productos están desactivadas.' })
+    }
     if (!permisos) return next()
     if (permisos[pagina] && permisos[pagina][accion]) return next()
     return res.status(403).json({ error: 'No tienes permiso para realizar esta acción' })

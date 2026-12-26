@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, ActionIcon } from '../components/erpUI.jsx'
 import { useState } from "react"
 import { useLocalData } from "../hooks/useLocalData.js"
 import { useData } from "../context/DataContext.jsx"
@@ -153,8 +154,8 @@ export default function Historial() {
   }
 
   return (
-    <div>
-      <h2>📚 Historial de pagos</h2>
+    <div className="module-shell module-historial">
+      <PageHeader title="Historial de nómina" section="NÓMINA Y EQUIPO" description="Consulta pagos anteriores, revisa su detalle y descarga los comprobantes." />
 
       {/* ================= FILTROS ================= */}
       <div className="card">
@@ -162,7 +163,7 @@ export default function Historial() {
         <input
           id="historial-buscar"
           type="text"
-          placeholder="🔎 Buscar empleado, documento o cargo"
+          placeholder="Buscar empleado, documento o cargo"
           value={buscar}
           onChange={(e) => { setBuscar(e.target.value); setPagina(1) }}
         />
@@ -192,9 +193,9 @@ export default function Historial() {
         </div>
 
         {puedeExportar && (
-          <div className="actions" style={{ marginTop: 10 }}>
-            <button className="btn-secondary" onClick={exportarExcel}>📊 Excel</button>
-          </div>
+          <RowActions className="actions" style={{ marginTop: 10 }}>
+            <button className="btn-secondary" onClick={exportarExcel}><ActionIcon name="chart" /> Excel</button>
+          </RowActions>
         )}
       </div>
 
@@ -236,13 +237,13 @@ export default function Historial() {
                 </div>
               </div>
 
-              <div className="actions">
+              <RowActions className="actions" primaryCount={2}>
                 <span className="total-badge">
                   {formatCOP(n.total)}
                 </span>
 
-                <button className="btn-secondary btn-sm" onClick={() => reimprimir(n)}>📄 PDF</button>
-                <button className="btn-secondary btn-sm" onClick={() => enviarWhatsApp(n)}>📱 WhatsApp</button>
+                <button className="btn-secondary btn-sm" onClick={() => reimprimir(n)}><ActionIcon name="pdf" /> PDF</button>
+                <button className="btn-secondary btn-sm" onClick={() => enviarWhatsApp(n)}><ActionIcon name="message" /> WhatsApp</button>
 
                 {puedeEliminar && (
                   <button
@@ -257,15 +258,14 @@ export default function Historial() {
                       catch (e) { notify.error(e.message) }
                     }}
                   >
-                    🗑 Eliminar
-                  </button>
+                    <ActionIcon name="delete" /> Eliminar</button>
                 )}
-              </div>
+              </RowActions>
             </div>
 
             {/* TABLA DETALLE */}
             <div className="table-wrap">
-              <table className="table compact">
+              <ResponsiveTable className="table compact">
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -287,7 +287,7 @@ export default function Historial() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
 
             {/* DESGLOSE */}

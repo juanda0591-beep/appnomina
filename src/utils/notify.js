@@ -31,6 +31,17 @@ export const notify = {
   info: (msg) => toast(msg, toastBase),
 }
 
+export async function alertar(mensaje, { titulo = 'Revisa los datos', tipo = 'warning' } = {}) {
+  await Swal.fire({
+    title: titulo,
+    text: mensaje,
+    icon: tipo,
+    confirmButtonText: 'Entendido',
+    confirmButtonColor: '#2563eb',
+    customClass: { popup: 'swal-nomina' },
+  })
+}
+
 // Pide un texto corto al usuario (ej: número de WhatsApp) -> devuelve el valor o null si cancela
 export async function preguntarTexto(mensaje, { titulo = 'Ingresa un valor', placeholder = '', valorInicial = '', textoOk = 'Continuar' } = {}) {
   const r = await Swal.fire({

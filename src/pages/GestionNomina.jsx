@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, ActionIcon } from '../components/erpUI.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -382,16 +383,16 @@ export default function GestionNomina() {
         {!bloqueada && (
           <div className="row" style={{ marginTop: 10, alignItems: 'center' }}>
             <div style={{ flex: 2 }}>
-              <label className="small">Progreso: {progreso}%</label>
-              <input
+              <label htmlFor="field-gestionnomina-1" className="small">Progreso: {progreso}%</label>
+              <input id="field-gestionnomina-1"
                 type="range" min="0" max="100" step="5"
                 value={progreso}
                 onChange={(e) => setBorrador(t.id, 'progreso', e.target.value)}
               />
             </div>
             <div style={{ flex: 3 }}>
-              <label className="small">Comentario</label>
-              <textarea
+              <label htmlFor="field-gestionnomina-2" className="small">Comentario</label>
+              <textarea id="field-gestionnomina-2"
                 rows={2}
                 value={valorComentario(t)}
                 onChange={(e) => setBorrador(t.id, 'comentario', e.target.value)}
@@ -404,8 +405,8 @@ export default function GestionNomina() {
         {!bloqueada && (
           <div className="row" style={{ marginTop: 4, alignItems: 'flex-end' }}>
             <div style={{ flex: 2 }}>
-              <label className="small">Empleado asignado</label>
-              <select value={valorEmpleadoId(t)} onChange={(e) => setBorrador(t.id, 'empleadoId', e.target.value)}>
+              <label htmlFor="field-gestionnomina-3" className="small">Empleado asignado</label>
+              <select id="field-gestionnomina-3" value={valorEmpleadoId(t)} onChange={(e) => setBorrador(t.id, 'empleadoId', e.target.value)}>
                 {(empleados || []).filter((emp) => emp.activo || String(emp.id) === valorEmpleadoId(t)).map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.nombre}{emp.cargo ? ` (${emp.cargo})` : ''}{!emp.activo ? ' (inactivo)' : ''}
@@ -414,8 +415,8 @@ export default function GestionNomina() {
               </select>
             </div>
             <div style={{ flex: 1 }}>
-              <label className="small">Cantidad</label>
-              <input
+              <label htmlFor="field-gestionnomina-4" className="small">Cantidad</label>
+              <input id="field-gestionnomina-4"
                 type="number" min="0" step="any"
                 value={valorCantidad(t)}
                 onChange={(e) => setBorrador(t.id, 'cantidad', e.target.value)}
@@ -428,7 +429,7 @@ export default function GestionNomina() {
           <p className="muted small" style={{ marginTop: 8 }}>💬 {t.comentario}</p>
         )}
 
-        <div className="actions" style={{ marginTop: 10 }}>
+        <RowActions className="actions" style={{ marginTop: 10 }}>
           {!bloqueada && (
             <>
               <button className="btn-secondary btn-sm" onClick={() => guardarCambios(t)} disabled={!hayBorrador(t)}>
@@ -445,8 +446,7 @@ export default function GestionNomina() {
             </>
           )}
           <button className="btn-secondary btn-sm" onClick={() => verHistorial(t)}>
-            🕑 Historial
-          </button>
+            <ActionIcon name="history" /> Historial</button>
           <button className="btn-secondary btn-sm" onClick={() => verFotos(t)}>
             📷 Fotos
           </button>
@@ -454,9 +454,9 @@ export default function GestionNomina() {
             ✅ Verificación
           </button>
           {puedeEliminar && t.estado !== 'pagada' && (
-            <button className="btn-danger btn-sm" onClick={() => handleEliminar(t)}>🗑 Eliminar</button>
+            <button className="btn-danger btn-sm" onClick={() => handleEliminar(t)}><ActionIcon name="delete" /> Eliminar</button>
           )}
-        </div>
+        </RowActions>
 
         {historialAbierto === t.id && (
           <div className="historial-box">
@@ -483,8 +483,8 @@ export default function GestionNomina() {
             {puedeEditar && (
               <div className="row" style={{ alignItems: 'flex-end', marginBottom: 10 }}>
                 <div style={{ flex: 3 }}>
-                  <label className="small">Nota de la foto (qué falta / componente faltante)</label>
-                  <input
+                  <label htmlFor="field-gestionnomina-5" className="small">Nota de la foto (qué falta / componente faltante)</label>
+                  <input id="field-gestionnomina-5"
                     type="text"
                     value={fotoNota}
                     onChange={(e) => setFotoNota(e.target.value)}
@@ -520,8 +520,7 @@ export default function GestionNomina() {
                   </div>
                   {puedeEditar && (
                     <button className="btn-icon danger small" onClick={() => eliminarFoto(f.id, t.id)}>
-                      🗑 Quitar
-                    </button>
+                      <ActionIcon name="delete" /> Quitar</button>
                   )}
                 </div>
               ))}
@@ -577,19 +576,15 @@ export default function GestionNomina() {
   if (cargandoEmpleados || cargandoProductos || cargandoTareas) {
     return (
       <div>
-        <h2>📋 Gestión de Nómina</h2>
+        <PageHeader title="Gestión de trabajo" section="NÓMINA Y EQUIPO" description="Asigna trabajos a tu equipo y sigue su avance hasta que estén listos para pago." />
         <div className="banner">Cargando datos...</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>📋 Gestión de Nómina</h2>
-      <p className="muted">Asigna trabajos a los empleados y sigue su avance hasta que estén listos para pago.</p>
-
-      {/* Asignar tarea */}
-      {puedeCrear && (
+    <div className="module-shell module-gestionnomina">
+      <PageHeader title="Gestión de trabajo" section="NÓMINA Y EQUIPO" description="Asigna trabajos a tu equipo y sigue su avance hasta que estén listos para pago." actions={puedeCrear && (
         <div className="form-actions">
           <button
             type="button"
@@ -604,22 +599,25 @@ export default function GestionNomina() {
             <span className="muted small">Necesitas empleados y productos creados para asignar tareas.</span>
           )}
         </div>
-      )}
+      )} />
+
+      {/* Asignar tarea */}
+
 
       {/* Filtros */}
       <div className="card">
-        <label className="small">Buscar</label>
-        <input
+        <label htmlFor="field-gestionnomina-6" className="small">Buscar</label>
+        <input id="field-gestionnomina-6"
           type="text"
-          placeholder="🔎 Buscar empleado, producto, proceso o comentario"
+          placeholder="Buscar empleado, producto, proceso o comentario"
           value={filtroBuscar}
           onChange={(e) => setFiltroBuscar(e.target.value)}
         />
 
         <div className="row" style={{ marginTop: 10 }}>
           <div style={{ flex: 1 }}>
-            <label className="small">Empleado</label>
-            <select value={filtroEmpleado} onChange={(e) => setFiltroEmpleado(e.target.value)}>
+            <label htmlFor="field-gestionnomina-7" className="small">Empleado</label>
+            <select id="field-gestionnomina-7" value={filtroEmpleado} onChange={(e) => setFiltroEmpleado(e.target.value)}>
               <option value="">Todos</option>
               {(empleados || []).map((emp) => (
                 <option key={emp.id} value={emp.id}>{emp.nombre}</option>
@@ -627,8 +625,8 @@ export default function GestionNomina() {
             </select>
           </div>
           <div style={{ flex: 1 }}>
-            <label className="small">Cargo</label>
-            <select value={filtroCargo} onChange={(e) => setFiltroCargo(e.target.value)}>
+            <label htmlFor="field-gestionnomina-8" className="small">Cargo</label>
+            <select id="field-gestionnomina-8" value={filtroCargo} onChange={(e) => setFiltroCargo(e.target.value)}>
               <option value="">Todos</option>
               {cargos.map((c) => (
                 <option key={c} value={c}>{c}</option>
@@ -636,8 +634,8 @@ export default function GestionNomina() {
             </select>
           </div>
           <div style={{ flex: 1 }}>
-            <label className="small">Estado</label>
-            <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+            <label htmlFor="field-gestionnomina-9" className="small">Estado</label>
+            <select id="field-gestionnomina-9" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
               <option value="">Todos</option>
               {Object.entries(ESTADO_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
@@ -648,12 +646,12 @@ export default function GestionNomina() {
 
         <div className="row" style={{ marginTop: 10 }}>
           <div style={{ flex: 1 }}>
-            <label className="small">Desde</label>
-            <input type="date" value={filtroDesde} onChange={(e) => setFiltroDesde(e.target.value)} />
+            <label htmlFor="field-gestionnomina-10" className="small">Desde</label>
+            <input id="field-gestionnomina-10" type="date" value={filtroDesde} onChange={(e) => setFiltroDesde(e.target.value)} />
           </div>
           <div style={{ flex: 1 }}>
-            <label className="small">Hasta</label>
-            <input type="date" value={filtroHasta} onChange={(e) => setFiltroHasta(e.target.value)} />
+            <label htmlFor="field-gestionnomina-11" className="small">Hasta</label>
+            <input id="field-gestionnomina-11" type="date" value={filtroHasta} onChange={(e) => setFiltroHasta(e.target.value)} />
           </div>
           <button
             className="btn-secondary"
@@ -675,7 +673,7 @@ export default function GestionNomina() {
 
         {tareasFiltradas.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Inicio</th>
@@ -702,7 +700,7 @@ export default function GestionNomina() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
 
@@ -732,7 +730,7 @@ export default function GestionNomina() {
         <div className="card">
           <h3>Resumen por empleado</h3>
           <div className="table-wrap">
-            <table className="table compact">
+            <ResponsiveTable className="table compact">
               <thead>
                 <tr>
                   <th>Empleado</th>
@@ -757,7 +755,7 @@ export default function GestionNomina() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         </div>
       )}
@@ -769,8 +767,8 @@ export default function GestionNomina() {
             <h3>Asignar tarea</h3>
             <div className="row">
               <div style={{ flex: 1 }}>
-                <label>Empleado</label>
-                <select value={nuevaEmpleadoId} onChange={(e) => setNuevaEmpleadoId(e.target.value)}>
+                <label htmlFor="field-gestionnomina-12">Empleado</label>
+                <select id="field-gestionnomina-12" value={nuevaEmpleadoId} onChange={(e) => setNuevaEmpleadoId(e.target.value)}>
                   <option value="">— Seleccionar —</option>
                   {(empleados || []).filter((emp) => emp.activo).map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -785,7 +783,7 @@ export default function GestionNomina() {
               Trabajos a asignar (puedes agregar varios productos/procesos para el mismo empleado)
             </p>
             <div className="table-wrap">
-              <table className="table compact">
+              <ResponsiveTable className="table compact">
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -833,13 +831,13 @@ export default function GestionNomina() {
                     )
                   })}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
             <button className="btn-secondary" onClick={addNuevoItemRow}>+ Agregar trabajo</button>
 
             <div style={{ marginTop: 10 }}>
-              <label>Comentario (opcional)</label>
-              <input
+              <label htmlFor="field-gestionnomina-13">Comentario (opcional)</label>
+              <input id="field-gestionnomina-13"
                 type="text" placeholder="Ej: entrega para el viernes"
                 value={nuevaComentario}
                 onChange={(e) => setNuevaComentario(e.target.value)}

@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog, ActionIcon } from '../components/erpUI.jsx'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLocalData } from '../hooks/useLocalData.js'
@@ -224,7 +225,7 @@ export default function Pedidos() {
   if (cargando) {
     return (
       <div>
-        <h2>📝 Pedidos</h2>
+        <PageHeader title="Pedidos" section="COMERCIAL" description="Organiza encargos y fechas de entrega. El inventario se descuenta al convertir el pedido en venta." />
         <div className="banner">Cargando pedidos...</div>
       </div>
     )
@@ -233,35 +234,31 @@ export default function Pedidos() {
   if (!pedidos || !clientes || !productos) {
     return (
       <div>
-        <h2>📝 Pedidos</h2>
+        <PageHeader title="Pedidos" section="COMERCIAL" description="Organiza encargos y fechas de entrega. El inventario se descuenta al convertir el pedido en venta." />
         <div className="banner error">No se pudieron cargar los datos necesarios</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>📝 Pedidos</h2>
-      <p className="muted">
-        Registra lo que un cliente encarga. Un pedido es la intención de compra: no toca inventario
-        ni caja hasta que lo conviertas en venta.
-      </p>
-
-      {puedeCrear && (
+    <div className="module-shell module-pedidos">
+      <PageHeader title="Pedidos" section="COMERCIAL" description="Organiza encargos y fechas de entrega. El inventario se descuenta al convertir el pedido en venta." actions={puedeCrear && (
         <div className="form-actions">
           <button type="button" className="btn-primary" onClick={() => { resetForm(); setFormAbierto(true) }}>
             + Nuevo pedido
           </button>
         </div>
-      )}
+      )} />
+
+
 
       {/* Barra de filtros */}
       {pedidos.length > 0 && (
-        <div className="card" style={{ marginBottom: 12 }}>
+        <div className="card erp-filter-panel" style={{ marginBottom: 12 }}>
           <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div>
-              <label>Estado</label>
-              <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+              <label htmlFor="field-pedidos-1">Estado</label>
+              <select id="field-pedidos-1" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
                 <option value="">Todos los pedidos</option>
                 <option value="pendiente">Pendientes</option>
                 <option value="atrasado">Atrasados</option>
@@ -270,8 +267,8 @@ export default function Pedidos() {
               </select>
             </div>
             <div style={{ flex: 1, minWidth: 180 }}>
-              <label>Buscar cliente o # de pedido</label>
-              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Ej: Juan / 12" />
+              <label htmlFor="field-pedidos-2">Buscar cliente o # de pedido</label>
+              <input id="field-pedidos-2" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Ej: Juan / 12" />
             </div>
           </div>
         </div>
@@ -289,7 +286,7 @@ export default function Pedidos() {
         )}
         {pedidosFiltrados.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Pedido</th>
@@ -303,7 +300,7 @@ export default function Pedidos() {
               <tbody>
                 {pedidosFiltrados.map((p) => (
                   <tr key={p.id} className="chip-clicable" onClick={() => setDetalleId(p.id)}>
-                    <td>#{p.id}{p.origen === 'portal' && <small style={{ display: 'block', color: '#25634a' }}>Portal mayorista</small>}</td>
+                    <td>#{p.id}{p.origen === 'portal' && <small style={{ display: 'block', color: 'var(--theme-fg-25634a, #25634a)' }}>Portal mayorista</small>}</td>
                     <td>{nombreCliente(p)}</td>
                     <td className="small">{p.fechaEntrega ? formatFecha(p.fechaEntrega) : <span className="muted">—</span>}</td>
                     <td className="num">{formatCOP(p.total)}</td>
@@ -317,11 +314,11 @@ export default function Pedidos() {
                       )}
                     </td>
                     <td className="num">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
-                        <button className="btn-secondary btn-sm" onClick={() => handlePdf(p)} title="Descargar PDF">📄 PDF</button>
-                        <button className="btn-secondary btn-sm" onClick={() => handleWhatsApp(p)} title="Enviar por WhatsApp">🟢 WhatsApp</button>
+                      <RowActions className="actions" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+                        <button className="btn-secondary btn-sm" onClick={() => handlePdf(p)} title="Descargar PDF"><ActionIcon name="pdf" /> PDF</button>
+                        <button className="btn-secondary btn-sm" onClick={() => handleWhatsApp(p)} title="Enviar por WhatsApp"><ActionIcon name="message" /> WhatsApp</button>
                         {p.estado === 'pendiente' && puedeVender && (
-                          <button className="btn-primary btn-sm" onClick={() => handleConvertir(p)}>➡ Convertir en venta</button>
+                          <button className="btn-primary btn-sm" onClick={() => handleConvertir(p)}><ActionIcon name="next" /> Convertir en venta</button>
                         )}
                         {p.estado === 'pendiente' && puedeEditar && (
                           <button className="btn-secondary btn-sm" onClick={() => startEdit(p)}>Editar</button>
@@ -330,12 +327,12 @@ export default function Pedidos() {
                           <button className="btn-danger btn-sm" onClick={() => handleEliminar(p)}>Eliminar</button>
                         )}
                         {p.estado === 'entregado' && <span className="muted small">Venta #{p.ventaId}</span>}
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
       </div>
@@ -343,13 +340,14 @@ export default function Pedidos() {
       {/* Modal crear/editar pedido */}
       {formAbierto && (
         <>
-          <div className="overlay" onClick={resetForm} />
-          <form className="modal modal-lg" onSubmit={handleSubmit}>
-            <h3>{editId ? `Editar pedido #${editId}` : 'Nuevo pedido'}</h3>
+          <div className="overlay" onClick={() => { if (!guardando) resetForm() }} />
+          <FormDialog className="modal-lg commerce-dialog" title={editId ? `Editar pedido #${editId}` : 'Nuevo pedido'} onClose={resetForm} busy={guardando} onSubmit={handleSubmit}>
+            <div className="module-dialog-body">
+
             <div className="row">
               <div style={{ flex: 2 }}>
-                <label>Cliente</label>
-                <select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
+                <label htmlFor="pedido-cliente">Cliente</label>
+                <select id="pedido-cliente" value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
                   <option value="">— Sin cliente —</option>
                   {clientes.filter((c) => c.tipo !== 'proveedor').map((c) => (
                     <option key={c.id} value={c.id}>{c.nombre} {c.apellidos}</option>
@@ -357,14 +355,14 @@ export default function Pedidos() {
                 </select>
               </div>
               <div style={{ flex: 1 }}>
-                <label>Fecha de entrega</label>
-                <input type="date" value={fechaEntrega} onChange={(e) => setFechaEntrega(e.target.value)} />
+                <label htmlFor="pedido-fecha">Fecha de entrega</label>
+                <input id="pedido-fecha" type="date" value={fechaEntrega} onChange={(e) => setFechaEntrega(e.target.value)} />
               </div>
             </div>
 
-            <label>Productos</label>
+            <label >Productos</label>
             <div className="table-wrap">
-              <table className="table compact">
+              <ResponsiveTable className="table compact">
                 <thead>
                   <tr>
                     <th style={{ minWidth: 150 }}>Producto</th>
@@ -382,7 +380,7 @@ export default function Pedidos() {
                     return (
                     <tr key={i}>
                       <td>
-                        <select value={it.productoId} onChange={(e) => setItem(i, 'productoId', e.target.value)}>
+                        <select  value={it.productoId} onChange={(e) => setItem(i, 'productoId', e.target.value)}>
                           <option value="">— Producto —</option>
                           {productos.map((p) => (
                             <option key={p.id} value={p.id}>{p.nombre}</option>
@@ -410,7 +408,7 @@ export default function Pedidos() {
                     )
                   })}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
             <button type="button" className="btn-secondary" onClick={addItem}>+ Agregar producto</button>
 
@@ -420,7 +418,7 @@ export default function Pedidos() {
 
             {/* Chequeo de stock de PRODUCTO: cuánto hay disponible por color para entregar este pedido */}
             {chequeoStock.filas.length > 0 && (
-              <div className="card" style={{ background: '#f8fafc', marginTop: 14, marginBottom: 0 }}>
+              <div className="card" style={{ background: 'var(--theme-bg-f8fafc, #f8fafc)', marginTop: 14, marginBottom: 0 }}>
                 <strong>📦 Stock disponible para este pedido</strong>
                 <p className="muted small" style={{ margin: '4px 0 8px' }}>
                   {chequeoStock.hayFaltantes
@@ -428,7 +426,7 @@ export default function Pedidos() {
                     : '✓ Hay stock suficiente para entregar todo el pedido.'}
                 </p>
                 <div className="table-wrap">
-                  <table className="table compact">
+                  <ResponsiveTable className="table compact">
                     <thead>
                       <tr>
                         <th>Producto / color</th>
@@ -451,7 +449,7 @@ export default function Pedidos() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </ResponsiveTable>
                 </div>
                 <p className="muted small" style={{ marginBottom: 0 }}>
                   Es solo un aviso; puedes crear el pedido igual. El stock se descuenta al convertirlo en venta.
@@ -459,16 +457,19 @@ export default function Pedidos() {
               </div>
             )}
 
-            <label style={{ marginTop: 10 }}>Comentario (opcional)</label>
-            <input value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Ej: entregar en la tarde" />
+            <label htmlFor="pedido-comentario" style={{ marginTop: 10 }}>Comentario (opcional)</label>
+            <input id="pedido-comentario" value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Ej: entregar en la tarde" />
 
+            </div>
+            <div className="module-dialog-footer"><div className="module-dialog-total"><span>Total del pedido</span><strong>{formatCOP(totalForm)}</strong></div>
             <div className="form-actions">
               <button type="submit" className="btn-primary" disabled={guardando}>
                 {guardando ? 'Guardando…' : (editId ? 'Guardar cambios' : 'Crear pedido')}
               </button>
-              <button type="button" className="btn-secondary" onClick={resetForm}>Cancelar</button>
+              <button type="button" className="btn-secondary" disabled={guardando} onClick={resetForm}>Cancelar</button>
             </div>
-          </form>
+          </div>
+          </FormDialog>
         </>
       )}
 
@@ -485,7 +486,7 @@ export default function Pedidos() {
               {pedidoDetalle.comentario && <> · 💬 {pedidoDetalle.comentario}</>}
             </p>
             <div className="table-wrap">
-              <table className="table compact">
+              <ResponsiveTable className="table compact">
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -510,11 +511,11 @@ export default function Pedidos() {
                     <td className="num"><strong>{formatCOP(pedidoDetalle.total)}</strong></td>
                   </tr>
                 </tfoot>
-              </table>
+              </ResponsiveTable>
             </div>
             <div className="form-actions">
-              <button className="btn-secondary" onClick={() => handlePdf(pedidoDetalle)}>📄 Descargar PDF</button>
-              <button className="btn-primary" onClick={() => handleWhatsApp(pedidoDetalle)}>🟢 Enviar por WhatsApp</button>
+              <button className="btn-secondary" onClick={() => handlePdf(pedidoDetalle)}><ActionIcon name="pdf" /> Descargar PDF</button>
+              <button className="btn-primary" onClick={() => handleWhatsApp(pedidoDetalle)}><ActionIcon name="message" /> Enviar por WhatsApp</button>
               <button className="btn-secondary" onClick={() => setDetalleId(null)}>Cerrar</button>
             </div>
           </div>

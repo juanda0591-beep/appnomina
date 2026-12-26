@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog } from '../components/erpUI.jsx'
 import { useEffect, useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -10,7 +11,13 @@ import Vacio from '../components/Vacio.jsx'
 // completa del catálogo, para que la matriz de checkboxes siempre tenga valores.
 function normalizar(permisos) {
   const base = permisosVacios()
-  if (!permisos) return permisosCompletos() // null = acceso amplio (compatibilidad)
+  if (!permisos) {
+    const completos = permisosCompletos()
+    completos.productos.apertura = false
+    completos['gestion-produccion'].materiales = false
+    completos['gestion-produccion'].recepcionar = false
+    return completos
+  }
   for (const pag of PAGINAS) {
     for (const a of pag.acciones) {
       base[pag.id][a] = !!(permisos[pag.id] && permisos[pag.id][a])
@@ -135,7 +142,7 @@ export default function Usuarios() {
   if (cargando) {
     return (
       <div>
-        <h2>👥 Usuarios</h2>
+        <PageHeader title="Usuarios y permisos" section="CONFIGURACIÓN" description="Crea cuentas y define las páginas y acciones que puede usar cada persona." />
         <div className="banner">Cargando usuarios...</div>
       </div>
     )
@@ -144,16 +151,15 @@ export default function Usuarios() {
   if (error || !usuarios) {
     return (
       <div>
-        <h2>👥 Usuarios</h2>
+        <PageHeader title="Usuarios y permisos" section="CONFIGURACIÓN" description="Crea cuentas y define las páginas y acciones que puede usar cada persona." />
         <div className="banner error">No se pudieron cargar los usuarios{error ? `: ${error}` : ''}</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>👥 Usuarios</h2>
-      <p className="muted">Crea cuentas y define qué páginas y acciones puede usar cada persona.</p>
+    <div className="module-shell module-usuarios">
+      <PageHeader title="Usuarios y permisos" section="CONFIGURACIÓN" description="Crea cuentas y define las páginas y acciones que puede usar cada persona." />
 
       {msg && (
         <div className={`banner ${msg.tipo === 'error' ? 'error' : ''}`}>{msg.texto}</div>
@@ -181,7 +187,7 @@ export default function Usuarios() {
                   {u.rol === 'admin' ? 'Administrador' : 'Usuario'}
                 </span>
               </div>
-              <div className="actions">
+              <RowActions className="actions">
                 {u.rol !== 'admin' && (
                   <button className="btn-secondary" onClick={() => abrirPermisos(u)}>
                     Permisos
@@ -193,7 +199,7 @@ export default function Usuarios() {
                 <button className="btn-danger" onClick={() => eliminar(u)} disabled={u.username === yo}>
                   Eliminar
                 </button>
-              </div>
+              </RowActions>
             </div>
           ))
         )}
@@ -202,21 +208,20 @@ export default function Usuarios() {
       {formAbierto && (
         <>
           <div className="overlay" onClick={resetForm} />
-          <div className="modal">
-            <h3>Crear usuario</h3>
-            <form onSubmit={crear}>
+          <FormDialog className="" title={<>Crear usuario</>} onClose={resetForm} onSubmit={crear}><div className="module-dialog-body">
+
               <div className="row">
                 <div style={{ flex: 1 }}>
-                  <label>Nombre de usuario</label>
-                  <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
+                  <label htmlFor="field-usuarios-1">Nombre de usuario</label>
+                  <input id="field-usuarios-1" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Contraseña</label>
-                  <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
+                  <label htmlFor="field-usuarios-2">Contraseña</label>
+                  <input id="field-usuarios-2" type="text" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Rol</label>
-                  <select value={rol} onChange={(e) => setRol(e.target.value)}>
+                  <label htmlFor="field-usuarios-3">Rol</label>
+                  <select id="field-usuarios-3" value={rol} onChange={(e) => setRol(e.target.value)}>
                     <option value="usuario">Usuario</option>
                     <option value="admin">Administrador</option>
                   </select>
@@ -226,16 +231,14 @@ export default function Usuarios() {
                 El administrador tiene acceso total. Un usuario nuevo solo podrá ver el inicio;
                 luego le concedes permisos con el botón "Permisos".
               </p>
-              <div className="form-actions">
+              </div><div className="module-dialog-footer"><div className="form-actions">
                 <button type="submit" className="btn-primary" disabled={guardando}>
                   {guardando ? 'Creando…' : 'Crear usuario'}
                 </button>
                 <button type="button" className="btn-secondary" onClick={resetForm}>
                   Cancelar
                 </button>
-              </div>
-            </form>
-          </div>
+              </div></div></FormDialog>
         </>
       )}
 
@@ -253,7 +256,7 @@ export default function Usuarios() {
               <button className="btn-secondary" onClick={() => marcarTodo(false)}>Quitar todo</button>
             </div>
             <div className="table-wrap">
-              <table className="table">
+              <ResponsiveTable className="table">
                 <thead>
                   <tr>
                     <th>Página</th>
@@ -271,6 +274,7 @@ export default function Usuarios() {
                           {pag.acciones.includes(a) ? (
                             <input
                               type="checkbox"
+                              aria-label={`${ACCION_LABEL[a]} · ${pag.label}`}
                               checked={!!permDraft[pag.id][a]}
                               onChange={() => togglePerm(pag.id, a)}
                             />
@@ -282,7 +286,7 @@ export default function Usuarios() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </ResponsiveTable>
             </div>
             <div className="form-actions">
               <button className="btn-primary" onClick={guardarPermisos} disabled={guardandoPerm}>

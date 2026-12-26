@@ -28,6 +28,39 @@ export function agregarTablero(p, datos) {
   const lugar = { codigo, unidad: 1, plano: datos.plano || 'frente', giro: datos.giro || 0, x: Number(datos.x ?? 0), y: Number(datos.y ?? 0), z: Number(datos.z ?? 0) }
   return { proyecto: finalizar(p, [...p.piezas, pieza], [...p.montajeManual || [], lugar]), id: `${codigo}-1` }
 }
+
+// Medidas exteriores en mm. La trasera, si se incluye, queda dentro del fondo total.
+export function crearMuebleRapido(p, { ancho, alto, fondo, espesor, entrepanos = 0, trasera = true }) {
+  if (p.piezas.length || p.diseno) throw new Error('Crea un proyecto vacío para empezar un mueble por medidas.')
+  const [a, h, f, e, n] = [ancho, alto, fondo, espesor, entrepanos].map(Number)
+  if (![a, h, f, e].every(Number.isFinite) || e < 1 || e > 200 || Math.max(a, h, f) > 100000
+    || a <= 2 * e || h <= 2 * e || f <= (trasera ? 2 : 1) * e) throw new Error('Revisa las medidas: deben dejar espacio interior después de descontar el espesor.')
+  if (!Number.isInteger(n) || n < 0 || n > 30 || h <= (n + 2) * e) throw new Error('Los entrepaños deben caber en la altura interior (máximo 30).')
+  const z = trasera ? e : 0, profundidad = f - z, interior = a - 2 * e
+  let actual = { ...p, lamina: { ...p.lamina, espesor: e } }, primero
+  const poner = (nombre, w, l, plano, x, y, origenZ = z) => {
+    const r = agregarTablero(actual, { nombre, ancho: red(w), alto: red(l), espesor: e, plano, x: red(x), y: red(y), z: red(origenZ), permiteRotar: plano === 'horizontal' })
+    actual = r.proyecto; primero ||= r.id
+  }
+  poner('Lateral izquierdo', profundidad, h, 'lateral', 0, 0)
+  poner('Lateral derecho', profundidad, h, 'lateral', a - e, 0)
+  poner('Piso', interior, profundidad, 'horizontal', e, 0)
+  poner('Techo', interior, profundidad, 'horizontal', e, h - e)
+  const hueco = (h - (n + 2) * e) / (n + 1)
+  for (let i = 0; i < n; i++) poner(`Entrepaño ${i + 1}`, interior, profundidad, 'horizontal', e, e + (i + 1) * hueco + i * e)
+  if (trasera) poner('Trasera', a, h, 'frente', 0, 0, 0)
+  return { proyecto: actual, id: primero }
+}
+
+export function colocarTablero(p, id, direccion, distancia, copiar = false) {
+  const { lugar, dimensiones } = buscarTablero(p, id)
+  const [eje, signo] = ({ izquierda: ['x', -1], derecha: ['x', 1], arriba: ['y', 1], abajo: ['y', -1], delante: ['z', 1], detras: ['z', -1] })[direccion] || []
+  const d = Number(distancia)
+  if (!eje || !Number.isFinite(d) || d < 0 || d > 100000) throw new Error('Indica una distancia válida mayor o igual a cero.')
+  const paso = signo * (d + (copiar ? dimensiones[['x', 'y', 'z'].indexOf(eje)] : 0))
+  return copiar ? duplicarTablero(p, id, eje, paso)
+    : { proyecto: editarTablero(p, id, { [eje]: red(lugar[eje] + paso) }), id }
+}
 export function editarTablero(p, id, datos) {
   const { lugar, pieza } = buscarTablero(p, id)
   const nueva = { ...pieza, ...Object.fromEntries(['nombre', 'ancho', 'alto', 'espesor', 'canto', 'permiteRotar'].filter((k) => datos[k] !== undefined).map((k) => [k, datos[k]])) }

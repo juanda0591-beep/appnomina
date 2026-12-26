@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions, FormDialog } from '../components/erpUI.jsx'
 import { useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -166,21 +167,15 @@ export default function Materiales() {
   if (cargandoMateriales) {
     return (
       <div>
-        <h2>🧱 Materiales</h2>
+        <PageHeader title="Materiales" section="PRODUCCIÓN E INVENTARIO" description="Controla las materias primas, sus existencias y los movimientos del taller." />
         <div className="banner">Cargando materiales...</div>
       </div>
     )
   }
 
   return (
-    <div>
-      <h2>🧱 Materiales</h2>
-      <p className="muted">
-        Registra los materiales que se consumen en fabricación (ej: láminas de MDF, puntillas,
-        colbón) y su stock disponible.
-      </p>
-
-      {puedeCrear && (
+    <div className="module-shell module-materiales">
+      <PageHeader title="Materiales" section="PRODUCCIÓN E INVENTARIO" description="Controla las materias primas, sus existencias y los movimientos del taller." actions={puedeCrear && (
         <div className="form-actions">
           <button
             type="button"
@@ -190,14 +185,16 @@ export default function Materiales() {
             + Nuevo material
           </button>
         </div>
-      )}
+      )} />
+
+
 
       <div className="card">
         <h3>Materiales registrados ({materialesFiltrados.length})</h3>
 
         <input
           type="text"
-          placeholder="🔎 Buscar material"
+          placeholder="Buscar material"
           value={buscar}
           onChange={(e) => setBuscar(e.target.value)}
           style={{ marginBottom: 14 }}
@@ -214,7 +211,7 @@ export default function Materiales() {
 
         {materialesFiltrados.length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <ResponsiveTable className="table">
               <thead>
                 <tr>
                   <th>Material</th>
@@ -237,7 +234,7 @@ export default function Materiales() {
                     <td className="num">{mat.stockMinimo}</td>
                     <td className="num">{formatCOP(mat.costoUnitario)}</td>
                     <td className="num">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                      <RowActions className="actions" style={{ justifyContent: 'flex-end' }}>
                         {puedeCrear && (
                           <button className="btn-secondary btn-sm" onClick={() => startEntrada(mat)}>
                             + Entrada
@@ -261,12 +258,12 @@ export default function Materiales() {
                         <button className="btn-secondary btn-sm" onClick={() => abrirHistorial(mat)}>
                           Historial
                         </button>
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResponsiveTable>
           </div>
         )}
       </div>
@@ -280,7 +277,7 @@ export default function Materiales() {
             {historial.length === 0 && <p className="muted">Sin movimientos aún.</p>}
             {historial.length > 0 && (
               <div className="table-wrap">
-                <table className="table compact">
+                <ResponsiveTable className="table compact">
                   <thead>
                     <tr>
                       <th>Fecha</th>
@@ -305,7 +302,7 @@ export default function Materiales() {
                       )
                     })}
                   </tbody>
-                </table>
+                </ResponsiveTable>
               </div>
             )}
             <div className="form-actions">
@@ -319,8 +316,7 @@ export default function Materiales() {
       {formAbierto && (
         <>
           <div className="overlay" onClick={resetForm} />
-          <div className="modal">
-            <h3>{editId ? 'Editar material' : 'Nuevo material'}</h3>
+          <FormDialog className="" title={<>{editId ? 'Editar material' : 'Nuevo material'}</>} onClose={resetForm} onSubmit={handleSubmit}><div className="module-dialog-body">
             {!editId && puedeCrear && puede('materiales', 'ver') && (
               <AsistenteMaterial colores={colores} onAplicar={async (borrador) => {
                 if (Object.entries(form).some(([k, v]) => v !== emptyForm[k])) {
@@ -333,19 +329,19 @@ export default function Materiales() {
                 return true
               }} />
             )}
-            <form onSubmit={handleSubmit}>
+
               <div className="row">
                 <div style={{ flex: 2 }}>
-                  <label>Nombre del material</label>
-                  <input
+                  <label htmlFor="field-materiales-1">Nombre del material</label>
+                  <input id="field-materiales-1"
                     value={form.nombre}
                     onChange={(e) => setField('nombre', e.target.value)}
                     placeholder="Ej: Lámina MDF 15mm"
                   />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Unidad</label>
-                  <select value={form.unidad} onChange={(e) => setField('unidad', e.target.value)}>
+                  <label htmlFor="field-materiales-2">Unidad</label>
+                  <select id="field-materiales-2" value={form.unidad} onChange={(e) => setField('unidad', e.target.value)}>
                     {UNIDADES.map((u) => (
                       <option key={u} value={u}>{u}</option>
                     ))}
@@ -354,8 +350,8 @@ export default function Materiales() {
               </div>
               <div className="row">
                 <div style={{ flex: 1 }}>
-                  <label>Costo unitario</label>
-                  <input
+                  <label htmlFor="field-materiales-3">Costo unitario</label>
+                  <input id="field-materiales-3"
                     type="number"
                     min="0"
                     step="any"
@@ -366,8 +362,8 @@ export default function Materiales() {
                 </div>
                 {!editId && (
                   <div style={{ flex: 1 }}>
-                    <label>Stock inicial</label>
-                    <input
+                    <label htmlFor="field-materiales-4">Stock inicial</label>
+                    <input id="field-materiales-4"
                       type="number"
                       min="0"
                       step="any"
@@ -378,8 +374,8 @@ export default function Materiales() {
                   </div>
                 )}
                 <div style={{ flex: 1 }}>
-                  <label>Stock mínimo</label>
-                  <input
+                  <label htmlFor="field-materiales-5">Stock mínimo</label>
+                  <input id="field-materiales-5"
                     type="number"
                     min="0"
                     step="any"
@@ -392,8 +388,8 @@ export default function Materiales() {
 
               <div className="row">
                 <div style={{ flex: 1 }}>
-                  <label>Familia <span className="muted small">(opcional)</span></label>
-                  <input
+                  <label htmlFor="field-materiales-6">Familia <span className="muted small">(opcional)</span></label>
+                  <input id="field-materiales-6"
                     list="familias-material"
                     value={form.familia}
                     onChange={(e) => setField('familia', e.target.value)}
@@ -409,8 +405,8 @@ export default function Materiales() {
                   </p>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Color <span className="muted small">(opcional)</span></label>
-                  <select value={form.colorId} onChange={(e) => setField('colorId', e.target.value)}>
+                  <label htmlFor="field-materiales-7">Color <span className="muted small">(opcional)</span></label>
+                  <select id="field-materiales-7" value={form.colorId} onChange={(e) => setField('colorId', e.target.value)}>
                     <option value="">Sin color</option>
                     {colores.map((c) => (
                       <option key={c.id} value={c.id}>{c.nombre}</option>
@@ -422,16 +418,14 @@ export default function Materiales() {
                 </div>
               </div>
 
-              <div className="form-actions">
+              </div><div className="module-dialog-footer"><div className="form-actions">
                 <button type="submit" className="btn-primary">
                   {editId ? 'Guardar cambios' : 'Crear material'}
                 </button>
                 <button type="button" className="btn-secondary" onClick={resetForm}>
                   Cancelar
                 </button>
-              </div>
-            </form>
-          </div>
+              </div></div></FormDialog>
         </>
       )}
 
@@ -443,8 +437,8 @@ export default function Materiales() {
             <h3>Registrar entrada de {materialEntrada?.nombre || 'material'}</h3>
             <div className="row">
               <div style={{ flex: 1 }}>
-                <label>Cantidad ({materialEntrada?.unidad})</label>
-                <input
+                <label htmlFor="field-materiales-8">Cantidad ({materialEntrada?.unidad})</label>
+                <input id="field-materiales-8"
                   type="number"
                   min="0"
                   step="any"
@@ -453,8 +447,8 @@ export default function Materiales() {
                 />
               </div>
               <div style={{ flex: 1 }}>
-                <label>Costo unitario</label>
-                <input
+                <label htmlFor="field-materiales-9">Costo unitario</label>
+                <input id="field-materiales-9"
                   type="number"
                   min="0"
                   step="any"
@@ -464,8 +458,8 @@ export default function Materiales() {
               </div>
             </div>
             <div style={{ marginTop: 10 }}>
-              <label>Descripción</label>
-              <input
+              <label htmlFor="field-materiales-10">Descripción</label>
+              <input id="field-materiales-10"
                 value={entrada.descripcion}
                 onChange={(e) => setEntrada((f) => ({ ...f, descripcion: e.target.value }))}
                 placeholder="Ej: Compra a proveedor X"

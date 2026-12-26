@@ -1,7 +1,9 @@
+import { PageHeader } from '../components/erpUI.jsx'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { notify } from '../utils/notify.js'
 import { pushSoportado, pushEstaActivo, pushActivar, pushDesactivar } from '../utils/push.js'
+import ThemeSelector from '../components/ThemeSelector.jsx'
 
 export default function Cuenta() {
   const { usuario, rol, cambiarPassword, logout } = useAuth()
@@ -59,16 +61,22 @@ export default function Cuenta() {
   }
 
   return (
-    <div>
-      <h2>🔒 Mi cuenta</h2>
+    <div className="module-shell module-cuenta">
+      <PageHeader title="Mi cuenta" section="CONFIGURACIÓN" description="Administra tu sesión, contraseña y preferencias de notificaciones." />
       <div className="card">
         <p>Sesión iniciada como <strong>{usuario}</strong></p>
         <button className="btn-danger" onClick={logout}>Cerrar sesión</button>
       </div>
 
+      <section className="card">
+        <h3>Apariencia</h3>
+        <p className="muted">Elige cómo ver el ERP. Tu preferencia se recuerda para este usuario en este navegador.</p>
+        <ThemeSelector />
+      </section>
+
       {rol === 'admin' && (
         <div className="card">
-          <h3>🔔 Notificaciones de movimientos de dinero</h3>
+          <h3>Notificaciones de movimientos de dinero</h3>
           {pushSoportado() ? (
             <>
               <p>Recibe una notificación en este dispositivo cuando se registre un ingreso o un gasto en Control de dinero.</p>
@@ -85,12 +93,12 @@ export default function Cuenta() {
 
       <form className="card" onSubmit={handleSubmit}>
         <h3>Cambiar contraseña</h3>
-        <label>Contraseña actual</label>
-        <input type="password" value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" />
-        <label>Nueva contraseña</label>
-        <input type="password" value={nueva} onChange={(e) => setNueva(e.target.value)} autoComplete="new-password" />
-        <label>Confirmar nueva contraseña</label>
-        <input type="password" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" />
+        <label htmlFor="field-cuenta-1">Contraseña actual</label>
+        <input id="field-cuenta-1" type="password" value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" />
+        <label htmlFor="field-cuenta-2">Nueva contraseña</label>
+        <input id="field-cuenta-2" type="password" value={nueva} onChange={(e) => setNueva(e.target.value)} autoComplete="new-password" />
+        <label htmlFor="field-cuenta-3">Confirmar nueva contraseña</label>
+        <input id="field-cuenta-3" type="password" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" />
 
         {msg && (
           <div className={`banner ${msg.tipo === 'error' ? 'error' : ''}`} style={{ marginTop: 14 }}>

@@ -1,0 +1,85 @@
+.nomina-page { border: 0; padding: 0; margin: 0; min-width: 0; }
+.nomina-header-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--theme-fg-64748b, #64748b); }
+.nomina-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 22px; align-items: start; }
+.nomina-fields { min-width: 0; }
+.nomina-section-title { display: flex; align-items: center; gap: 10px; margin: 0; }
+.nomina-section-title > span { display: grid; place-items: center; flex-shrink: 0; background: var(--theme-bg-eff6ff, #eff6ff); color: var(--theme-fg-2563eb, #2563eb); width: 25px; height: 25px; border-radius: 7px; font-size: 11px; font-weight: 700; }
+.nomina-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.nomina-count { font-size: 11px; color: var(--theme-fg-64748b, #64748b); background: var(--theme-bg-f1f5f9, #f1f5f9); padding: 3px 8px; border-radius: 5px; }
+.nomina-fields .row > div { min-width: 0; }
+.nomina-work-table { min-width: 520px; }
+.nomina-work-table th, .nomina-work-table td { padding: 10px 8px; font-size: 12px; }
+.nomina-work-table th { font-size: 9px; }
+.nomina-work-table td select, .nomina-work-table td input { font-size: 13px; min-width: 0; padding: 8px 6px; }
+.nomina-work-table td:first-child { width: 28%; }
+.nomina-work-table td:nth-child(2) { width: 28%; }
+.nomina-remove-cell button { display: inline-flex; align-items: center; justify-content: center; padding: 8px; }
+.nomina-add-work { margin-top: 12px; font-size: 12px; }
+.nomina-fields .totals-row { font-size: 12px; justify-content: flex-end; }
+.nomina-loans .vacio { padding: 20px 12px; }
+.nomina-loans .vacio-icono { width: 44px; height: 44px; color: var(--theme-fg-64748b, #64748b); }
+.nomina-loans .vacio-titulo { font-size: 13px; }
+.nomina-loans .vacio-sub { font-size: 12px; }
+.nomina-optional { padding: 0 20px; }
+.nomina-optional > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 17px 0; font-size: 13px; font-weight: 600; color: var(--theme-fg-334155, #334155); }
+.nomina-optional > summary::-webkit-details-marker, .nomina-breakdown > summary::-webkit-details-marker { display: none; }
+.nomina-optional > summary > span { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--theme-fg-64748b, #64748b); }
+.nomina-optional > summary > svg { color: var(--theme-fg-64748b, #64748b); transition: transform .15s; }
+.nomina-optional[open] > summary > svg { transform: rotate(180deg); }
+.nomina-optional[open] { padding-bottom: 20px; }
+.nomina-summary { position: sticky; top: 20px; background: var(--theme-bg-fff, #fff); border-top: 3px solid #2563eb; padding: 20px; margin: 0; }
+.nomina-summary h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0 0 16px; }
+.nomina-summary h3 svg { color: var(--theme-fg-2563eb, #2563eb); }
+.nomina-summary-employee { display: flex; align-items: flex-start; gap: 8px; color: var(--theme-fg-64748b, #64748b); font-size: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.nomina-summary-employee svg { flex-shrink: 0; margin-top: 2px; }
+.nomina-summary .resumen-line { font-size: 12px; gap: 12px; padding: 10px 0; align-items: flex-start; }
+.nomina-summary .resumen-line > span:first-child { overflow-wrap: anywhere; }
+.nomina-summary .resumen-line > span:last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.nomina-summary .resumen-line.total { flex-direction: column; gap: 4px; margin-top: 14px; padding-bottom: 0; }
+.nomina-summary .resumen-line.total > span { color: var(--theme-fg-64748b, #64748b); font-size: 12px; font-weight: 500; }
+.nomina-summary output { font-size: 29px; letter-spacing: -.035em; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.nomina-summary .form-actions { flex-direction: column; margin-top: 18px; gap: 8px; }
+.nomina-summary .form-actions > button { width: 100%; font-size: 12px; min-height: 42px; }
+.nomina-summary > p { font-size: 10px; line-height: 1.7; margin-bottom: 0; }
+.nomina-breakdown > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--theme-fg-64748b, #64748b); padding: 14px 0 2px; cursor: pointer; list-style: none; }
+.nomina-breakdown[open] > summary svg { transform: rotate(180deg); }
+@media (max-width: 1199px) {
+  .nomina-layout { display: block; padding-bottom: 215px; }
+  .nomina-summary { position: fixed; left: var(--sidebar-w); right: 0; bottom: 0; top: auto; z-index: 25; border-radius: 12px 12px 0 0; border: 1px solid var(--theme-line-cbd5e1, #cbd5e1); padding: 12px 24px; box-shadow: 0 -5px 20px #0f172a0c; max-height: 65dvh; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
+  .app.sidebar-colapsado .nomina-summary { left: 0; }
+  .nomina-summary h3, .nomina-summary-employee, .nomina-summary > p { display: none; }
+  .nomina-summary .resumen-line.total { grid-column: 1; grid-row: 1; margin: 0; padding: 0; }
+  .nomina-summary output { font-size: 25px; }
+  .nomina-summary .form-actions { grid-column: 2; grid-row: 1; margin: 0; flex-direction: row; align-items: center; }
+  .nomina-summary .form-actions > button { width: auto; white-space: nowrap; }
+  .nomina-breakdown { grid-column: 1 / -1; grid-row: 2; }
+  .nomina-breakdown > summary { padding-top: 8px; }
+}
+@media (max-width: 900px) {
+  .nomina-summary .form-actions { flex-direction: column; gap: 4px; }
+  .nomina-summary .form-actions > button { width: 100%; min-height: 36px; padding: 8px 12px; }
+  .nomina-work-wrap { border: 0; overflow: visible; }
+  .nomina-work-table, .nomina-work-table tbody { display: block; min-width: 0; }
+  .nomina-work-table thead { display: none; }
+  .nomina-work-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; position: relative; padding: 16px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--theme-bg-fff, #fff); }
+  .nomina-work-table td { display: block; width: auto !important; border: 0 !important; padding: 0; text-align: left; white-space: normal !important; }
+  .nomina-work-table td::before { content: attr(data-label); display: block; font-size: 10px; color: var(--theme-fg-64748b, #64748b); margin-bottom: 5px; }
+  .nomina-work-table td:first-child, .nomina-work-table td:nth-child(2) { grid-column: 1 / -1; }
+  .nomina-work-table td:first-child { padding-right: 30px; }
+  .nomina-work-table td select, .nomina-work-table td input { font-size: 16px; min-height: 44px; width: 100%; }
+  .nomina-work-table .nomina-remove-cell { position: absolute; right: 7px; top: 10px; }
+  .nomina-remove-cell button { width: 36px; height: 36px; }
+}
+@media (max-width: 720px) {
+  .nomina-header-note { font-size: 11px; }
+  .nomina-fields .card { padding: 16px; }
+  .nomina-fields .nomina-optional { padding: 0 16px; }
+  .nomina-fields .nomina-optional[open] { padding-bottom: 16px; }
+  .nomina-section-title { font-size: 15px; }
+  .nomina-summary { left: 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); column-gap: 12px; }
+  .nomina-summary output { font-size: 23px; }
+  .nomina-summary .resumen-line.total > span { font-size: 11px; }
+  .nomina-summary .form-actions > button { font-size: 11px; padding: 8px 10px; }
+  .nomina-summary .form-actions svg { width: 14px; height: 14px; }
+  .nomina-loans .prestamo-row > button { width: 100%; }
+}

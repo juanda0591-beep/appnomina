@@ -18,7 +18,17 @@ const campos = {
   producto_variantes: ['producto_id', 'color_id', 'codigo', 'stock', 'stock_apertura', 'stock_minimo', 'activo'],
   materiales: ['nombre', 'unidad', 'stock', 'costo_unitario', 'stock_minimo', 'familia', 'color_id'],
   producto_movimientos: ['producto_id', 'variante_id', 'tipo', 'cantidad', 'costo_unitario', 'fecha', 'descripcion', 'orden_produccion_id'],
+  inventario_inicial_registros: ['variante_id', 'cantidad', 'usuario', 'motivo', 'registrado_en'],
+  inventario_inicial_config: ['cerrado_en', 'cerrado_por', 'motivo'],
+  producto_aperturas: ['producto_id', 'usuario', 'motivo', 'registrado_en'],
   material_movimientos: ['material_id', 'tipo', 'cantidad', 'costo_unitario', 'fecha', 'descripcion', 'tarea_produccion_id'],
+  ordenes_produccion: ['producto_id', 'variante_id', 'color_desde', 'cantidad', 'estado', 'comentario', 'fecha_entrega', 'stock_abastecido', 'plan_fabricacion', 'plan_origen', 'cerrado_en', 'reaperturas'],
+  tareas_produccion: ['empleado_id', 'producto_id', 'proceso_id', 'orden_produccion_id', 'cantidad', 'cantidad_entrada', 'cantidad_rechazada', 'seguimiento_version', 'pago_unitario_fijo', 'receta_fija', 'estado', 'progreso', 'motivo_merma', 'comentario', 'inicio_real', 'fin_real'],
+  produccion_unidades: ['orden_id', 'folio', 'fecha_produccion', 'garantia_meses', 'anulada'],
+  produccion_avances: ['tarea_id', 'buenas', 'rechazadas', 'usuario', 'motivo', 'fecha', 'operacion_id', 'verificacion_piezas'],
+  produccion_material_movimientos: ['tarea_id', 'material_id', 'tipo', 'cantidad', 'costo_unitario', 'usuario', 'motivo', 'fecha', 'operacion_id'],
+  produccion_recepciones: ['orden_id', 'variante_id', 'cantidad', 'usuario', 'motivo', 'fecha', 'anulada', 'operacion_id'],
+  produccion_colores: ['orden_id', 'variante_id', 'color_nombre', 'cantidad', 'plan', 'usuario', 'motivo', 'fecha', 'operacion_id'],
 }
 export const entidadesAuditadas = Object.keys(campos)
 

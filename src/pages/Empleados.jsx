@@ -1,3 +1,4 @@
+import { PageHeader, ResponsiveTable, RowActions } from '../components/erpUI.jsx'
 import { useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
 import { useData } from '../context/DataContext.jsx'
@@ -229,7 +230,7 @@ export default function Empleados() {
   if (cargando) {
     return (
       <div>
-        <h2>👷 Empleados</h2>
+        <PageHeader title="Empleados" section="NÓMINA Y EQUIPO" description="Consulta tu equipo, sus datos y las herramientas entregadas." />
         <div className="banner">Cargando empleados...</div>
       </div>
     )
@@ -243,10 +244,8 @@ export default function Empleados() {
     )
 
   return (
-    <div>
-      <h2>👷 Empleados</h2>
-
-      {puedeCrear && (
+    <div className="module-shell module-empleados">
+      <PageHeader title="Empleados" section="NÓMINA Y EQUIPO" description="Consulta tu equipo, sus datos y las herramientas entregadas." actions={puedeCrear && (
         <div className="form-actions">
           <button
             type="button"
@@ -256,21 +255,23 @@ export default function Empleados() {
             + Nuevo empleado
           </button>
         </div>
-      )}
+      )} />
+
+
 
       <div className="card">
         <h3>Empleados registrados ({empleadosFiltrados.length})</h3>
 
         {empleados.length > 0 && (
-          <div className="row" style={{ alignItems: 'center' }}>
+          <div className="employee-search-toolbar">
             <input
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="🔎 Buscar por nombre, cargo, cédula o teléfono…"
+              placeholder="Buscar por nombre, cargo, cédula o teléfono…"
               style={{ marginBottom: 12, flex: 1 }}
             />
-            <label className="small" style={{ whiteSpace: 'nowrap' }}>
+            <label className="switch-row small">
               <input type="checkbox" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} />
               {' '}Ver inactivos
             </label>
@@ -304,7 +305,7 @@ export default function Empleados() {
                   </span>
                 )}
               </div>
-              <div className="actions">
+              <RowActions className="actions">
                 <button className="btn-secondary" onClick={() => abrirHerramientas(emp)}>🔧 Herramientas</button>
                 {puedeEditar && (
                   <button className="btn-secondary" onClick={() => startEdit(emp)}>Editar</button>
@@ -319,7 +320,7 @@ export default function Empleados() {
                     Eliminar
                   </button>
                 )}
-              </div>
+              </RowActions>
             </div>
           )
         })}
@@ -333,22 +334,22 @@ export default function Empleados() {
             <form onSubmit={handleSubmit}>
               <div className="row">
                 <div style={{ flex: 2 }}>
-                  <label>Nombre completo</label>
-                  <input value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Juan Pérez" />
+                  <label htmlFor="field-empleados-1">Nombre completo</label>
+                  <input id="field-empleados-1" value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Ej: Juan Pérez" />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Cédula</label>
-                  <input value={form.cedula} onChange={(e) => setField('cedula', e.target.value)} placeholder="C.C." />
+                  <label htmlFor="field-empleados-2">Cédula</label>
+                  <input id="field-empleados-2" value={form.cedula} onChange={(e) => setField('cedula', e.target.value)} placeholder="C.C." />
                 </div>
               </div>
               <div className="row">
                 <div style={{ flex: 1 }}>
-                  <label>Teléfono</label>
-                  <input value={form.telefono} onChange={(e) => setField('telefono', e.target.value)} />
+                  <label htmlFor="field-empleados-3">Teléfono</label>
+                  <input id="field-empleados-3" value={form.telefono} onChange={(e) => setField('telefono', e.target.value)} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Cargo</label>
-                  <input value={form.cargo} onChange={(e) => setField('cargo', e.target.value)} placeholder="Ej: Ebanista" />
+                  <label htmlFor="field-empleados-4">Cargo</label>
+                  <input id="field-empleados-4" value={form.cargo} onChange={(e) => setField('cargo', e.target.value)} placeholder="Ej: Ebanista" />
                 </div>
               </div>
 
@@ -370,7 +371,7 @@ export default function Empleados() {
         <>
           <div className="overlay" onClick={cerrarHerramientas} />
           <div className="modal">
-            <h3>🔧 Herramientas de {empleadoHerramientas?.nombre || 'empleado'}</h3>
+            <h3>Herramientas de {empleadoHerramientas?.nombre || 'empleado'}</h3>
 
             {puedeCrear && (
               <div className="form-actions">
@@ -387,7 +388,7 @@ export default function Empleados() {
             {herramientas.length === 0 && <p className="muted">Aún no se le han entregado herramientas.</p>}
             {herramientas.length > 0 && (
               <div className="table-wrap">
-                <table className="table compact">
+                <ResponsiveTable className="table compact">
                   <thead>
                     <tr>
                       <th>Fecha</th>
@@ -412,7 +413,7 @@ export default function Empleados() {
                           </span>
                         </td>
                         <td>
-                          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                          <RowActions className="actions" style={{ justifyContent: 'flex-end' }}>
                             {puedeEditar && (
                               <button className="btn-secondary btn-sm" onClick={() => startEditHerramienta(h)}>
                                 Editar
@@ -423,12 +424,12 @@ export default function Empleados() {
                                 Eliminar
                               </button>
                             )}
-                          </div>
+                          </RowActions>
                         </td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </ResponsiveTable>
               </div>
             )}
 
@@ -448,16 +449,16 @@ export default function Empleados() {
             <form onSubmit={handleSubmitHerramienta}>
               <div className="row">
                 <div style={{ flex: 2 }}>
-                  <label>Herramienta</label>
-                  <input
+                  <label htmlFor="field-empleados-6">Herramienta</label>
+                  <input id="field-empleados-6"
                     value={herrForm.herramienta}
                     onChange={(e) => setHerrField('herramienta', e.target.value)}
                     placeholder="Ej: Taladro, martillo, caladora"
                   />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Cantidad</label>
-                  <input
+                  <label htmlFor="field-empleados-7">Cantidad</label>
+                  <input id="field-empleados-7"
                     type="number" min="0" step="any"
                     value={herrForm.cantidad}
                     onChange={(e) => setHerrField('cantidad', e.target.value)}
@@ -466,24 +467,24 @@ export default function Empleados() {
               </div>
               <div className="row">
                 <div style={{ flex: 1 }}>
-                  <label>Fecha de entrega</label>
-                  <input
+                  <label htmlFor="field-empleados-8">Fecha de entrega</label>
+                  <input id="field-empleados-8"
                     type="date"
                     value={herrForm.fechaEntrega}
                     onChange={(e) => setHerrField('fechaEntrega', e.target.value)}
                   />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label>Estado</label>
-                  <select value={herrForm.estado} onChange={(e) => setHerrField('estado', e.target.value)}>
+                  <label htmlFor="field-empleados-9">Estado</label>
+                  <select id="field-empleados-9" value={herrForm.estado} onChange={(e) => setHerrField('estado', e.target.value)}>
                     {Object.entries(ESTADO_HERRAMIENTA_LABEL).map(([k, v]) => (
                       <option key={k} value={k}>{v}</option>
                     ))}
                   </select>
                 </div>
               </div>
-              <label>Comentario (opcional)</label>
-              <input
+              <label htmlFor="field-empleados-5">Comentario (opcional)</label>
+              <input id="field-empleados-5"
                 value={herrForm.comentario}
                 onChange={(e) => setHerrField('comentario', e.target.value)}
                 placeholder="Ej: se entregó con el mango rayado"
