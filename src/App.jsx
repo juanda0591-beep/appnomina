@@ -66,10 +66,10 @@ const links = [
     label: 'Producción', icon: Factory,
     items: [
       { to: '/materiales', label: 'Materiales', icon: Layers, pagina: 'materiales' },
-      { to: '/colores', label: 'Colores', icon: Palette, pagina: 'colores' },
-      { to: '/cortes-planos', label: 'Cortes y planos', icon: Scissors, pagina: 'cortes-planos' },
       { to: '/gestion-produccion', label: 'Gestión de producción', icon: Factory, pagina: 'gestion-produccion' },
       { to: '/produccion-dashboard', label: 'Panel de producción', icon: ChartNoAxesCombined, pagina: 'produccion-dashboard' },
+      { to: '/colores', label: 'Colores', icon: Palette, pagina: 'colores' },
+      { to: '/cortes-planos', label: 'Cortes y planos', icon: Scissors, pagina: 'cortes-planos' },
     ],
   },
   {

@@ -1,0 +1,12 @@
+.employee-select { width: 100%; min-width: 0; }
+.employee-select .mantine-Input-input { min-height: 44px; height: auto; padding: 9px 32px 9px 11px; background: var(--card); border-color: var(--border); color: var(--text); text-align: left; font: inherit; }
+.employee-select-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; line-height: 1.5; }
+.employee-select-name { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.employee-select-role { color: #176b52; background: #e7f5ed; padding: 1px 7px; border-radius: 5px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.employee-select-inactive, .employee-select-placeholder { color: var(--muted); }
+.employee-select-inactive { font-size: 11px; }
+.employee-select-dropdown { background: var(--card); border-color: var(--border); }
+.employee-select-options { max-height: 250px; overflow-y: auto; overscroll-behavior: contain; }
+.employee-select-dropdown .mantine-Combobox-option { color: var(--text); padding: 9px; }
+.employee-select-dropdown .mantine-Combobox-option[data-combobox-selected] { background: var(--surface-soft); color: var(--text); }
+:root[data-theme="dark"] .employee-select-role { color: #8de1ba; background: #15372e; }

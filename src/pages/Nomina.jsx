@@ -1,3 +1,4 @@
+import EmpleadoSelect from '../components/EmpleadoSelect.jsx'
 import { useMemo, useRef, useState } from 'react'
 import { Receipt, UserRound, CircleCheck, Plus, X, Save, FileText, ChevronDown, Wallet } from 'lucide-react'
 import { useMediaQuery } from '@mantine/hooks'
@@ -327,16 +328,7 @@ export default function Nomina() {
         <div className="row">
           <div style={{ flex: 2 }}>
             <label htmlFor="nomina-empleado">Empleado</label>
-            <select
-              id="nomina-empleado"
-              value={empleadoId}
-              onChange={(e) => handleEmpleadoChange(e.target.value)}
-            >
-              <option value="">— Seleccionar —</option>
-              {empleados.filter((e) => e.activo).map((emp) => (
-                <option key={emp.id} value={emp.id}>{emp.nombre}</option>
-              ))}
-            </select>
+            <EmpleadoSelect id="nomina-empleado" label="Empleado" empleados={empleados.filter((e) => e.activo)} value={empleadoId} onChange={handleEmpleadoChange} />
           </div>
           <div style={{ flex: 1 }}>
             <label htmlFor="nomina-fecha">Fecha del pago</label>

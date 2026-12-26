@@ -13,6 +13,10 @@ empleados por trabajo a destajo. Responsiva: funciona en celular, tablet y compu
 
 ## Apariencia del ERP
 
+Los selectores de empleados muestran el cargo en una etiqueta verde junto al
+nombre, tanto en la lista como después de seleccionar. Con más de ocho empleados
+permiten buscar por nombre o cargo; conservan la selección por teclado.
+
 El selector **Apariencia**, en la barra superior y en **Mi cuenta**, permite elegir
 **Claro**, **Oscuro** o **Según el dispositivo**. En móvil está en la cabecera.
 La preferencia se guarda por usuario en este navegador; no se sincroniza entre

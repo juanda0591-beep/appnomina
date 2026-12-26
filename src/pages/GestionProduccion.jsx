@@ -1,3 +1,4 @@
+import EmpleadoSelect from '../components/EmpleadoSelect.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { FocusTrap, Menu } from '@mantine/core'
 import { useFocusReturn } from '@mantine/hooks'
@@ -597,13 +598,7 @@ export default function GestionProduccion() {
           <div className="row" style={{ marginTop: 4 }}>
             <div style={{ flex: 1 }}>
               <label className="small">Empleado asignado</label>
-              <select value={valorEmpleadoId(t)} onChange={(e) => setBorrador(t.id, 'empleadoId', e.target.value)}>
-                {empleados.filter((emp) => emp.activo || String(emp.id) === valorEmpleadoId(t)).map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.nombre}{emp.cargo ? ` (${emp.cargo})` : ''}{!emp.activo ? ' (inactivo)' : ''}
-                  </option>
-                ))}
-              </select>
+              <EmpleadoSelect label="Empleado asignado" empleados={empleados.filter((emp) => emp.activo || String(emp.id) === valorEmpleadoId(t))} value={valorEmpleadoId(t)} onChange={(v) => setBorrador(t.id, 'empleadoId', v)} allowEmpty={false} />
             </div>
           </div>
         )}
@@ -1056,14 +1051,7 @@ export default function GestionProduccion() {
             <div className="row">
               <div style={{ flex: 2 }}>
                 <label>Empleado</label>
-                <select value={taEmpleadoId} onChange={(e) => setTaEmpleadoId(e.target.value)}>
-                  <option value="">— Seleccionar —</option>
-                  {empleados.filter((emp) => emp.activo).map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.nombre}{emp.cargo ? ` (${emp.cargo})` : ''}
-                    </option>
-                  ))}
-                </select>
+                <EmpleadoSelect label="Empleado del proceso" empleados={empleados.filter((emp) => emp.activo)} value={taEmpleadoId} onChange={setTaEmpleadoId} />
               </div>
               <div style={{ flex: 2 }}>
                 <label>Proceso</label>

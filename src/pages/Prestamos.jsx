@@ -1,3 +1,4 @@
+import EmpleadoSelect from '../components/EmpleadoSelect.jsx'
 import { PageHeader, ResponsiveTable, RowActions, FormDialog, ActionIcon } from '../components/erpUI.jsx'
 import { useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
@@ -203,12 +204,7 @@ export default function Prestamos() {
               <div className="row">
                 <div style={{ flex: 2 }}>
                   <label htmlFor="field-prestamos-2">Empleado</label>
-                  <select id="field-prestamos-2" value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)}>
-                    <option value="">— Seleccionar —</option>
-                    {empleados.filter((emp) => emp.activo).map((emp) => (
-                      <option key={emp.id} value={emp.id}>{emp.nombre}</option>
-                    ))}
-                  </select>
+                  <EmpleadoSelect id="field-prestamos-2" label="Empleado" empleados={empleados.filter((emp) => emp.activo)} value={empleadoId} onChange={setEmpleadoId} />
                 </div>
                 <div style={{ flex: 1 }}>
                   <label htmlFor="field-prestamos-3">Monto prestado</label>

@@ -1,3 +1,4 @@
+import EmpleadoSelect from '../components/EmpleadoSelect.jsx'
 import { PageHeader, ResponsiveTable, RowActions, ActionIcon } from '../components/erpUI.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocalData } from '../hooks/useLocalData.js'
@@ -406,13 +407,7 @@ export default function GestionNomina() {
           <div className="row" style={{ marginTop: 4, alignItems: 'flex-end' }}>
             <div style={{ flex: 2 }}>
               <label htmlFor="field-gestionnomina-3" className="small">Empleado asignado</label>
-              <select id="field-gestionnomina-3" value={valorEmpleadoId(t)} onChange={(e) => setBorrador(t.id, 'empleadoId', e.target.value)}>
-                {(empleados || []).filter((emp) => emp.activo || String(emp.id) === valorEmpleadoId(t)).map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.nombre}{emp.cargo ? ` (${emp.cargo})` : ''}{!emp.activo ? ' (inactivo)' : ''}
-                  </option>
-                ))}
-              </select>
+              <EmpleadoSelect id="field-gestionnomina-3" label="Empleado asignado" empleados={(empleados || []).filter((emp) => emp.activo || String(emp.id) === valorEmpleadoId(t))} value={valorEmpleadoId(t)} onChange={(v) => setBorrador(t.id, 'empleadoId', v)} allowEmpty={false} />
             </div>
             <div style={{ flex: 1 }}>
               <label htmlFor="field-gestionnomina-4" className="small">Cantidad</label>
@@ -617,12 +612,7 @@ export default function GestionNomina() {
         <div className="row" style={{ marginTop: 10 }}>
           <div style={{ flex: 1 }}>
             <label htmlFor="field-gestionnomina-7" className="small">Empleado</label>
-            <select id="field-gestionnomina-7" value={filtroEmpleado} onChange={(e) => setFiltroEmpleado(e.target.value)}>
-              <option value="">Todos</option>
-              {(empleados || []).map((emp) => (
-                <option key={emp.id} value={emp.id}>{emp.nombre}</option>
-              ))}
-            </select>
+            <EmpleadoSelect id="field-gestionnomina-7" label="Filtrar por empleado" empleados={empleados || []} value={filtroEmpleado} onChange={setFiltroEmpleado} placeholder="Todos" />
           </div>
           <div style={{ flex: 1 }}>
             <label htmlFor="field-gestionnomina-8" className="small">Cargo</label>
@@ -768,14 +758,7 @@ export default function GestionNomina() {
             <div className="row">
               <div style={{ flex: 1 }}>
                 <label htmlFor="field-gestionnomina-12">Empleado</label>
-                <select id="field-gestionnomina-12" value={nuevaEmpleadoId} onChange={(e) => setNuevaEmpleadoId(e.target.value)}>
-                  <option value="">— Seleccionar —</option>
-                  {(empleados || []).filter((emp) => emp.activo).map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.nombre}{emp.cargo ? ` (${emp.cargo})` : ''}
-                    </option>
-                  ))}
-                </select>
+                <EmpleadoSelect id="field-gestionnomina-12" label="Empleado" empleados={(empleados || []).filter((emp) => emp.activo)} value={nuevaEmpleadoId} onChange={setNuevaEmpleadoId} />
               </div>
             </div>
 
